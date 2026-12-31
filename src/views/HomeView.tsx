@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Album, Song } from '../api/subsonic';
 import { AlbumGrid } from '../components/AlbumGrid';
 import { Icon } from '../components/Icon';
-import { TrackList } from '../components/TrackList';
+import { TrackGrid } from '../components/TrackGrid';
 import { ViviState } from '../components/ViviState';
 import { useApp } from '../context/AppContext';
 
@@ -335,7 +335,7 @@ export const HomeView: React.FC = () => {
               {feedSongs.length}
             </span>
           </div>
-          <TrackList songs={feedSongs} showCover showAlbum />
+          <TrackGrid songs={feedSongs} />
           <div ref={feedSentinelRef} className="feed-sentinel" aria-hidden="true" />
           {feedLoading && (
             <div className="feed-loading-row">

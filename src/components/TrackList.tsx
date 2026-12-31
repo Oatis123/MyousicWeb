@@ -53,7 +53,10 @@ export const TrackList: React.FC<TrackListProps> = React.memo(({
             key={`${song.id}-${idx}`}
             role="listitem"
             className={`track-row ${showAlbum ? '' : 'compact'} ${isActive ? 'is-active' : ''}`}
-            onDoubleClick={handlePlay}
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('button, a')) return;
+              handlePlay();
+            }}
           >
             <button
               type="button"
@@ -61,19 +64,24 @@ export const TrackList: React.FC<TrackListProps> = React.memo(({
               onClick={handlePlay}
               aria-label={isActive && isPlaying ? `Пауза: ${song.title}` : `Слушать: ${song.title}`}
             >
-              {isActive && isPlaying ? (
-                <span className="voice-bars" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              ) : isActive ? (
-                <Icon name="play" size={14} />
-              ) : (
-                <span>{showTrackNumber && song.track ? song.track : idx + 1}</span>
-              )}
+              <span className="track-num-default">
+                {isActive && isPlaying ? (
+                  <span className="voice-bars" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                ) : isActive ? (
+                  <Icon name="play" size={14} />
+                ) : (
+                  <span>{showTrackNumber && song.track ? song.track : idx + 1}</span>
+                )}
+              </span>
+              <span className="track-num-hover" aria-hidden="true">
+                <Icon name={isActive && isPlaying ? 'pause' : 'play'} size={14} />
+              </span>
             </button>
 
             <div className="track-row-main">

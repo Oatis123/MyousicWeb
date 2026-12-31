@@ -392,6 +392,24 @@ body,
   opacity: 1;
 }
 
+.album-tile-play.is-active {
+  opacity: 1;
+  color: var(--glacier);
+  border-color: var(--glacier);
+}
+
+.track-tile {
+  cursor: pointer;
+}
+
+.track-tile.is-active {
+  background: var(--surface);
+}
+
+.album-tile-title.is-active {
+  color: var(--glacier);
+}
+
 .album-tile-play:hover {
   background: var(--raised);
 }
@@ -559,6 +577,7 @@ body,
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
+  cursor: pointer;
   transition: background-color 120ms var(--ease, ease);
   content-visibility: auto;
   contain-intrinsic-size: auto 52px;
@@ -592,6 +611,33 @@ body,
 
 .track-row.is-active .track-row-num {
   color: var(--glacier);
+}
+
+.track-num-default {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.track-num-hover {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+
+.track-row.is-active .track-num-hover {
+  color: var(--glacier);
+}
+
+.track-row:hover .track-num-default,
+.track-row:focus-within .track-num-default {
+  display: none;
+}
+
+.track-row:hover .track-num-hover,
+.track-row:focus-within .track-num-hover {
+  display: inline-flex;
 }
 
 .track-row-main {
