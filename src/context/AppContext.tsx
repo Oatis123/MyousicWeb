@@ -10,6 +10,7 @@ import {
 import {
   applyTheme,
   clearConfig,
+  isDesktopConfigSynced,
   loadConfig,
   loadMinimizeToTray,
   loadPinnedPlaylists,
@@ -19,6 +20,7 @@ import {
   saveMinimizeToTray,
   savePinnedPlaylists,
   saveRecentPlaylists,
+  syncDesktopServerConfig,
   type ThemeMode,
 } from '../store/config';
 
@@ -45,6 +47,7 @@ export interface ToastItem {
 interface AppContextValue {
   config: SubsonicConfig | null;
   client: SubsonicClient | null;
+  networkReady: boolean;
   serverInfo: PingResult | null;
   theme: ThemeMode;
   minimizeToTray: boolean;
@@ -139,6 +142,9 @@ function routeToHash(route: Route): string {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [config, setConfig] = useState<SubsonicConfig | null>(() => loadConfig());
+  const [networkReady, setNetworkReady] = useState<boolean>(() =>
+    isDesktopConfigSynced(loadConfig()),
+  );
   const [theme, setThemeState] = useState<ThemeMode>(() => loadTheme());
   const [minimizeToTray, setMinimizeToTrayState] = useState<boolean>(() => loadMinimizeToTray());
   const [serverInfo, setServerInfo] = useState<PingResult | null>(null);
@@ -152,7 +158,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [addToPlaylistSongs, setAddToPlaylistSongs] = useState<Song[] | null>(null);
   const toastTimers = useRef<Map<string, number>>(new Map());
 
-  const client = useMemo(() => (config ? new SubsonicClient(config) : null), [config]);
+  const client = useMemo(
+    () => (config && networkReady ? new SubsonicClient(config) : null),
+    [config, networkReady],
+  );
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimers.current.get(id);
@@ -237,10 +246,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [client]);
 
-  // Sync Electron CORS/WAF & cache credentials, verify server & preload playlists.
+  // Sync Electron CORS/WAF & cache credentials first, then verify server & preload playlists.
   useEffect(() => {
-    if (!client || !config) {
-      void window.myousic?.network.setServerConfig(null);
+    if (!config) {
+      void syncDesktopServerConfig(null);
+      setNetworkReady(true);
       setServerInfo(null);
       setPlaylists([]);
       return;
@@ -249,17 +259,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const controller = new AbortController();
 
     const syncAndBootstrap = async () => {
-      await window.myousic?.network
-        .setServerConfig({
-          serverUrl: config.serverUrl,
-          accessSecret: config.accessSecret,
-          username: config.username,
-          password: config.password,
-        })
-        .catch(() => {});
+      if (!isDesktopConfigSynced(config)) {
+        setNetworkReady(false);
+        await syncDesktopServerConfig(config);
+      }
       if (controller.signal.aborted) return;
+      setNetworkReady(true);
 
-      client
+      const apiClient = new SubsonicClient(config);
+
+      apiClient
         .ping(controller.signal)
         .then((res) => {
           if (!controller.signal.aborted) setServerInfo(res);
@@ -267,7 +276,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .catch(() => {});
 
       setPlaylistsLoading(true);
-      client
+      apiClient
         .getPlaylists(controller.signal)
         .then((list) => {
           if (!controller.signal.aborted) {
@@ -284,7 +293,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void syncAndBootstrap();
 
     return () => controller.abort();
-  }, [client, config]);
+  }, [config]);
 
   const isPlaylistPinned = useCallback(
     (playlistId: string) => pinnedPlaylistIds.includes(playlistId),
@@ -419,12 +428,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateConfig = useCallback(
     (next: SubsonicConfig, pingResult?: PingResult | null) => {
       const saved = saveConfig(next);
+      if (!isDesktopConfigSynced(saved)) {
+        setNetworkReady(false);
+      }
       setConfig(saved);
-      void window.myousic?.network.setServerConfig({
-        serverUrl: saved.serverUrl,
-        accessSecret: saved.accessSecret,
-        username: saved.username,
-        password: saved.password,
+      void syncDesktopServerConfig(saved).then(() => {
+        setNetworkReady(true);
       });
       if (pingResult !== undefined) {
         setServerInfo(pingResult);
@@ -442,7 +451,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetConfig = useCallback(() => {
     clearConfig();
-    void window.myousic?.network.setServerConfig(null);
+    void syncDesktopServerConfig(null);
     setConfig(null);
     setServerInfo(null);
     setPlaylists([]);
@@ -453,6 +462,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => ({
       config,
       client,
+      networkReady,
       serverInfo,
       theme,
       minimizeToTray,
@@ -487,6 +497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [
       config,
       client,
+      networkReady,
       serverInfo,
       theme,
       minimizeToTray,

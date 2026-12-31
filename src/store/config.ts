@@ -190,3 +190,35 @@ export function saveSidebarCollapsed(collapsed: boolean): void {
     // Ignore storage access errors.
   }
 }
+
+let lastSyncedDesktopConfigKey: string | null = null;
+
+export function getDesktopConfigKey(config: SubsonicConfig | null): string {
+  if (!config || !config.serverUrl) return '';
+  return `${config.serverUrl}\n${config.accessSecret}\n${config.username}\n${config.password}`;
+}
+
+export function isDesktopConfigSynced(config: SubsonicConfig | null): boolean {
+  if (!window.myousic?.isDesktop) return true;
+  return lastSyncedDesktopConfigKey === getDesktopConfigKey(config);
+}
+
+export async function syncDesktopServerConfig(config: SubsonicConfig | null): Promise<void> {
+  if (!window.myousic?.isDesktop) return;
+  const key = getDesktopConfigKey(config);
+  try {
+    await window.myousic.network.setServerConfig(
+      config && config.serverUrl
+        ? {
+            serverUrl: config.serverUrl,
+            accessSecret: config.accessSecret,
+            username: config.username,
+            password: config.password,
+          }
+        : null,
+    );
+    lastSyncedDesktopConfigKey = key;
+  } catch {
+    // Keep going even if IPC fails.
+  }
+}

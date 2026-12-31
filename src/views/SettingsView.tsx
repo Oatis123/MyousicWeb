@@ -9,7 +9,7 @@ import {
 import { Icon } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { useSidecar } from '../context/SidecarContext';
-import { getDefaultConfig, type ThemeMode } from '../store/config';
+import { getDefaultConfig, syncDesktopServerConfig, type ThemeMode } from '../store/config';
 import type { DesktopCacheStats, DesktopUpdaterState } from '../types/electron';
 import { formatBytes, pluralizeRu } from '../utils/format';
 
@@ -26,7 +26,7 @@ export const SettingsView: React.FC = () => {
     navigate,
     pushToast,
   } = useApp();
-  const { health, sidecarAvailable } = useSidecar();
+  const { health, sidecarAvailable, sidecarError, refreshHealth } = useSidecar();
 
   const initial = useMemo(() => config ?? getDefaultConfig(), [config]);
   const [serverUrl, setServerUrl] = useState(initial.serverUrl);
@@ -44,6 +44,7 @@ export const SettingsView: React.FC = () => {
   const [cacheStats, setCacheStats] = useState<DesktopCacheStats | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
   const [scanningLibrary, setScanningLibrary] = useState(false);
+  const [checkingSidecar, setCheckingSidecar] = useState(false);
   const [updaterState, setUpdaterState] = useState<DesktopUpdaterState | null>(null);
 
   useEffect(() => {
@@ -145,25 +146,11 @@ export const SettingsView: React.FC = () => {
   };
 
   const syncNetworkHook = async (draft: SubsonicConfig) => {
-    await window.myousic?.network.setServerConfig({
-      serverUrl: draft.serverUrl,
-      accessSecret: draft.accessSecret,
-      username: draft.username,
-      password: draft.password,
-    });
+    await syncDesktopServerConfig(draft);
   };
 
   const restoreSavedNetworkHook = async () => {
-    if (config) {
-      await window.myousic?.network.setServerConfig({
-        serverUrl: config.serverUrl,
-        accessSecret: config.accessSecret,
-        username: config.username,
-        password: config.password,
-      });
-    } else {
-      await window.myousic?.network.setServerConfig(null);
-    }
+    await syncDesktopServerConfig(config);
   };
 
   const handleTestConnection = async () => {
@@ -518,6 +505,31 @@ export const SettingsView: React.FC = () => {
                     onClick={() => void handleStartScan()}
                   >
                     {scanningLibrary ? 'Запуск...' : 'Сканировать библиотеку'}
+                  </button>
+                </div>
+              )}
+
+              {!isFirstSetup && sidecarAvailable === false && (
+                <div className="settings-switch-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 500 }}>
+                      <span className="status-dot warn" />
+                      <span>Сервис расширений недоступен</span>
+                    </div>
+                    <div className="meta" style={{ fontSize: 12, marginTop: 2 }}>
+                      {sidecarError || 'Не удалось связаться с /api/health'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    disabled={checkingSidecar}
+                    onClick={() => {
+                      setCheckingSidecar(true);
+                      void refreshHealth().finally(() => setCheckingSidecar(false));
+                    }}
+                  >
+                    {checkingSidecar ? 'Проверка...' : 'Проверить'}
                   </button>
                 </div>
               )}

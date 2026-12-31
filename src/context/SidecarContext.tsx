@@ -29,6 +29,7 @@ interface SidecarContextValue {
   sidecar: SidecarClient | null;
   health: SidecarHealth | null;
   sidecarAvailable: boolean | null;
+  sidecarError: string | null;
   jobs: JobResponse[];
   jobsLoading: boolean;
   activeJobsCount: number;
@@ -69,11 +70,12 @@ function getNumberProp(obj: Record<string, unknown> | null | undefined, key: str
 }
 
 export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { config, client, pushToast, refreshPlaylists } = useApp();
+  const { config, client, networkReady, serverInfo, pushToast, refreshPlaylists } = useApp();
   const { reloadTrackIfLoaded } = usePlayer();
 
   const [health, setHealth] = useState<SidecarHealth | null>(null);
   const [sidecarAvailable, setSidecarAvailable] = useState<boolean | null>(null);
+  const [sidecarError, setSidecarError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobResponse[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [lyricsVersion, setLyricsVersion] = useState(0);
@@ -85,8 +87,8 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const initialJobsLoadedRef = useRef(false);
 
   const sidecar = useMemo(
-    () => (config?.serverUrl ? new SidecarClient(config) : null),
-    [config],
+    () => (config?.serverUrl && networkReady ? new SidecarClient(config) : null),
+    [config, networkReady],
   );
 
   const getCachedLyrics = useCallback((songId: string) => {
@@ -186,16 +188,19 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!sidecar) {
       setHealth(null);
       setSidecarAvailable(null);
+      setSidecarError(null);
       return null;
     }
     try {
       const res = await sidecar.getHealth();
       setHealth(res);
       setSidecarAvailable(true);
+      setSidecarError(null);
       return res;
-    } catch {
+    } catch (err) {
       setHealth(null);
       setSidecarAvailable(false);
+      setSidecarError(err instanceof Error ? err.message : 'Сервис расширений недоступен');
       return null;
     }
   }, [sidecar]);
@@ -223,6 +228,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setJobs([]);
     setHealth(null);
     setSidecarAvailable(null);
+    setSidecarError(null);
 
     if (!sidecar) return;
 
@@ -233,6 +239,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (controller.signal.aborted) return;
         setHealth(res);
         setSidecarAvailable(true);
+        setSidecarError(null);
 
         setJobsLoading(true);
         try {
@@ -251,6 +258,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (!controller.signal.aborted) {
           setHealth(null);
           setSidecarAvailable(false);
+          setSidecarError(err instanceof Error ? err.message : 'Сервис расширений недоступен');
         }
       }
     };
@@ -258,6 +266,17 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     void bootstrap();
     return () => controller.abort();
   }, [handleJobTransitions, sidecar]);
+
+  // Retry sidecar health once Navidrome ping succeeds if initial check failed transiently.
+  useEffect(() => {
+    if (!sidecar || !serverInfo?.ok || sidecarAvailable !== false) return;
+    const timer = window.setTimeout(() => {
+      void refreshHealth().then((res) => {
+        if (res) void refreshJobs();
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [refreshHealth, refreshJobs, serverInfo?.ok, sidecar, sidecarAvailable]);
 
   const activeJobsCount = useMemo(
     () => jobs.filter((job) => isJobActive(job.status)).length,
@@ -317,6 +336,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
       sidecar,
       health,
       sidecarAvailable,
+      sidecarError,
       jobs,
       jobsLoading,
       activeJobsCount,
@@ -339,6 +359,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
       sidecar,
       health,
       sidecarAvailable,
+      sidecarError,
       jobs,
       jobsLoading,
       activeJobsCount,
