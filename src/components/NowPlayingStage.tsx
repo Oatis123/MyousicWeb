@@ -15,7 +15,7 @@ interface NowPlayingStageProps {
 
 export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = false }) => {
   const { config, navigate } = useApp();
-  const { sidecarAvailable, openReplaceModal } = useSidecar();
+  const { sidecarAvailable } = useSidecar();
   const {
     currentSong,
     isPlaying,
@@ -125,26 +125,6 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
                     onClick={toggleLyrics}
                   >
                     <Icon name="note" size={16} />
-                  </button>
-                )}
-                {sidecarAvailable === true && (
-                  <button
-                    type="button"
-                    className="btn-ghost icon-btn btn-sm"
-                    aria-label="Заменить аудио трека"
-                    title="Заменить аудио"
-                    onClick={() =>
-                      openReplaceModal({
-                        id: currentSong.id,
-                        title: currentSong.title,
-                        artist: currentSong.artist,
-                        album: currentSong.album,
-                        duration: currentSong.duration,
-                        coverArt: currentSong.coverArt,
-                      })
-                    }
-                  >
-                    <Icon name="refresh" size={16} />
                   </button>
                 )}
                 <button

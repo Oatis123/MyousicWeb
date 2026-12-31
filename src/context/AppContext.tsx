@@ -34,6 +34,8 @@ export type Route =
   | { view: 'artist'; id: string }
   | { view: 'search'; query?: string }
   | { view: 'downloads' }
+  | { view: 'editor' }
+  | { view: 'stats' }
   | { view: 'settings' };
 
 export interface ToastItem {
@@ -42,6 +44,7 @@ export interface ToastItem {
   tone: 'default' | 'ok' | 'warn' | 'danger';
   actionLabel?: string;
   onAction?: () => void;
+  durationMs?: number;
 }
 
 interface AppContextValue {
@@ -56,6 +59,8 @@ interface AppContextValue {
   playlists: Playlist[];
   playlistsLoading: boolean;
   playlistsVersion: number;
+  coverVersion: number;
+  bumpCoverVersion: () => void;
   pinnedPlaylistIds: string[];
   pinnedPlaylists: Playlist[];
   recentPlaylists: Playlist[];
@@ -108,6 +113,10 @@ function parseHashRoute(hasConfig: boolean): Route {
       return { view: 'search', query: param || undefined };
     case 'downloads':
       return { view: 'downloads' };
+    case 'editor':
+      return { view: 'editor' };
+    case 'stats':
+      return { view: 'stats' };
     case 'settings':
       return { view: 'settings' };
     default:
@@ -135,6 +144,10 @@ function routeToHash(route: Route): string {
       return route.query ? `#/search/${encodeURIComponent(route.query)}` : '#/search';
     case 'downloads':
       return '#/downloads';
+    case 'editor':
+      return '#/editor';
+    case 'stats':
+      return '#/stats';
     case 'settings':
       return '#/settings';
   }
@@ -153,6 +166,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
   const [playlistsVersion, setPlaylistsVersion] = useState(0);
+  const [coverVersion, setCoverVersion] = useState(0);
+  const bumpCoverVersion = useCallback(() => {
+    setCoverVersion((v) => v + 1);
+  }, []);
   const [pinnedPlaylistIds, setPinnedPlaylistIds] = useState<string[]>(() => loadPinnedPlaylists());
   const [recentPlaylistIds, setRecentPlaylistIds] = useState<string[]>(() => loadRecentPlaylists());
   const [addToPlaylistSongs, setAddToPlaylistSongs] = useState<Song[] | null>(null);
@@ -175,11 +192,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const pushToast = useCallback(
     (toast: Omit<ToastItem, 'id'>) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const duration = toast.durationMs ?? 2000;
       setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
-      const timer = window.setTimeout(() => {
-        dismissToast(id);
-      }, 4200);
-      toastTimers.current.set(id, timer);
+      if (duration > 0) {
+        const timer = window.setTimeout(() => {
+          dismissToast(id);
+        }, duration);
+        toastTimers.current.set(id, timer);
+      }
     },
     [dismissToast],
   );
@@ -471,6 +491,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       playlists,
       playlistsLoading,
       playlistsVersion,
+      coverVersion,
+      bumpCoverVersion,
       pinnedPlaylistIds,
       pinnedPlaylists,
       recentPlaylists,
@@ -506,6 +528,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       playlists,
       playlistsLoading,
       playlistsVersion,
+      coverVersion,
+      bumpCoverVersion,
       pinnedPlaylistIds,
       pinnedPlaylists,
       recentPlaylists,

@@ -81,12 +81,18 @@ export interface DownloadResolveResponse {
   tracks: ResolvedTrack[];
 }
 
+export interface TrimmedSegment {
+  start: number;
+  end: number;
+}
+
 export interface QueueDownloadPayload {
   input: string;
   source?: DownloadSource;
   playlist_name?: string | null;
   fetch_lyrics?: boolean;
   skip_existing?: boolean;
+  trim_non_music?: boolean;
 }
 
 export interface SuspectTrack {
@@ -117,6 +123,137 @@ export interface ReplaceTrackPayload {
   query?: string | null;
   auto?: boolean;
   fetch_lyrics?: boolean;
+  trim_non_music?: boolean;
+}
+
+export interface PatchTrackPayload {
+  title?: string;
+  artists?: string[];
+  artist?: string;
+  album?: string;
+  album_artist?: string;
+  date?: string;
+  cover_url?: string;
+  cover_base64?: string;
+  refetch_cover?: boolean;
+}
+
+export interface PatchTrackResponse {
+  song_id: string;
+  path: string;
+  title: string;
+  artists: string[];
+  album: string;
+  album_artist: string;
+  date: string;
+  cover_updated: boolean;
+}
+
+export interface DeleteTrackResponse {
+  song_id: string;
+  artist: string;
+  title: string;
+  path: string;
+  deleted_files: string[];
+  updated_playlists: string[];
+}
+
+export interface LyricSnippetMatch {
+  title: string;
+  artist: string;
+  album: string | null;
+  duration: number | null;
+  cover_url: string | null;
+  preview_url: string | null;
+  source: 'local' | 'deezer' | 'itunes' | string;
+  in_library: boolean;
+  song_id: string | null;
+  matched_line: string | null;
+  download_query: string;
+}
+
+export type WrappedPeriod = 'week' | 'month' | 'year' | 'all';
+export type WrappedChronotype = 'night_owl' | 'morning_bird' | 'afternoon' | 'evening' | 'silent';
+
+export interface WrappedTrackItem {
+  song_id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  play_count: number;
+  total_minutes: number;
+  last_played_at: string | null;
+}
+
+export interface WrappedArtistItem {
+  artist: string;
+  play_count: number;
+  unique_tracks: number;
+  total_minutes: number;
+}
+
+export interface WrappedAlbumItem {
+  album: string;
+  artist: string;
+  play_count: number;
+  unique_tracks: number;
+  total_minutes: number;
+}
+
+export interface WrappedHourlyBucket {
+  hour: number;
+  plays: number;
+}
+
+export interface WrappedWeekdayBucket {
+  weekday: number;
+  name: string;
+  plays: number;
+}
+
+export interface WrappedForgottenItem {
+  song_id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  play_count: number;
+  days_since_last_play: number;
+  last_played_at: string | null;
+}
+
+export interface WrappedRecentItem {
+  song_id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  played_at: string;
+}
+
+export interface WrappedStatsResponse {
+  period: WrappedPeriod;
+  tz_offset_hours: number;
+  from_at: string | null;
+  to_at: string;
+  summary: {
+    total_plays: number;
+    total_minutes: number;
+    total_hours: number;
+    unique_tracks: number;
+    unique_artists: number;
+    unique_albums: number;
+    active_days: number;
+    library_tracks_total: number;
+    library_coverage_pct: number;
+    peak_hour: number | null;
+    chronotype: WrappedChronotype;
+  };
+  top_tracks: WrappedTrackItem[];
+  top_artists: WrappedArtistItem[];
+  top_albums: WrappedAlbumItem[];
+  hourly_distribution: WrappedHourlyBucket[];
+  weekday_distribution: WrappedWeekdayBucket[];
+  forgotten_favorites: WrappedForgottenItem[];
+  recent_plays: WrappedRecentItem[];
 }
 
 export class SidecarApiError extends Error {
@@ -164,7 +301,7 @@ export class SidecarClient {
   private async request<T>(
     path: string,
     options: {
-      method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+      method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
       query?: Record<string, string | number | boolean | undefined>;
       body?: unknown;
       signal?: AbortSignal;
@@ -332,6 +469,7 @@ export class SidecarClient {
         playlist_name: payload.playlist_name?.trim() ? payload.playlist_name.trim() : null,
         fetch_lyrics: payload.fetch_lyrics ?? true,
         skip_existing: payload.skip_existing ?? true,
+        trim_non_music: payload.trim_non_music ?? true,
       },
     });
   }
@@ -366,7 +504,56 @@ export class SidecarClient {
         query: payload.query?.trim() ? payload.query.trim() : null,
         auto: payload.auto ?? !payload.url,
         fetch_lyrics: Boolean(payload.fetch_lyrics),
+        trim_non_music: payload.trim_non_music ?? true,
       },
+    });
+  }
+
+  async patchTrack(songId: string, payload: PatchTrackPayload): Promise<PatchTrackResponse> {
+    return this.request<PatchTrackResponse>(`/tracks/${encodeURIComponent(songId)}`, {
+      method: 'PATCH',
+      body: payload,
+    });
+  }
+
+  async deleteTrack(songId: string): Promise<DeleteTrackResponse> {
+    return this.request<DeleteTrackResponse>(`/tracks/${encodeURIComponent(songId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async findTrackByLyrics(
+    query: string,
+    limit = 10,
+    signal?: AbortSignal,
+  ): Promise<LyricSnippetMatch[]> {
+    return this.request<LyricSnippetMatch[]>('/lyrics/find-track', {
+      method: 'POST',
+      body: {
+        query: query.trim(),
+        limit,
+      },
+      signal,
+    });
+  }
+
+  async getWrappedStats(
+    params: {
+      period: WrappedPeriod;
+      tzOffsetHours: number;
+      topLimit?: number;
+      forgottenDays?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<WrappedStatsResponse> {
+    return this.request<WrappedStatsResponse>('/stats/wrapped', {
+      query: {
+        period: params.period,
+        tz_offset_hours: params.tzOffsetHours,
+        top_limit: params.topLimit ?? 10,
+        forgotten_days: params.forgottenDays ?? 30,
+      },
+      signal,
     });
   }
 }

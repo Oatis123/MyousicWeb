@@ -315,17 +315,6 @@ export const PlayerBar: React.FC = () => {
             >
               <Icon name="list" size={16} />
             </button>
-
-            <button
-              type="button"
-              className="btn-ghost icon-btn btn-sm"
-              aria-label="Развернуть на весь экран"
-              title="Развернуть на весь экран (F)"
-              disabled={!currentSong}
-              onClick={() => setNowPlayingOpen(true)}
-            >
-              <Icon name="expand" size={16} />
-            </button>
           </div>
         </div>
       </div>

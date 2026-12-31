@@ -41,6 +41,8 @@ interface PlayerContextValue {
   addToQueue: (songs: Song | Song[]) => void;
   playNextInQueue: (song: Song) => void;
   removeFromQueue: (queueId: string) => void;
+  removeSongFromQueueById: (songId: string) => void;
+  updateSongMetadataInQueue: (songId: string, patch: Partial<Song>) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   clearQueue: () => void;
   jumpToIndex: (index: number) => void;
@@ -459,6 +461,33 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setOriginalQueue((prev) => prev.filter((item) => item.queueId !== queueId));
   }, []);
 
+  const removeSongFromQueueById = useCallback((songId: string) => {
+    if (!songId) return;
+    setQueue((prev) => {
+      const removedBefore = (curr: number) =>
+        prev.slice(0, Math.max(0, curr)).filter((item) => item.song.id === songId).length;
+      const nextQueue = prev.filter((item) => item.song.id !== songId);
+      if (nextQueue.length === prev.length) return prev;
+      setCurrentIndex((curr) => {
+        if (nextQueue.length === 0) return -1;
+        const shifted = curr - removedBefore(curr);
+        return Math.max(0, Math.min(shifted, nextQueue.length - 1));
+      });
+      return nextQueue;
+    });
+    setOriginalQueue((prev) => prev.filter((item) => item.song.id !== songId));
+  }, []);
+
+  const updateSongMetadataInQueue = useCallback((songId: string, patch: Partial<Song>) => {
+    if (!songId) return;
+    const applyPatch = (items: QueueItem[]) =>
+      items.map((item) =>
+        item.song.id === songId ? { ...item, song: { ...item.song, ...patch } } : item,
+      );
+    setQueue(applyPatch);
+    setOriginalQueue(applyPatch);
+  }, []);
+
   const reorderQueue = useCallback((fromIndex: number, toIndex: number) => {
     if (fromIndex === toIndex) return;
     setQueue((prev) => {
@@ -854,6 +883,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       addToQueue,
       playNextInQueue,
       removeFromQueue,
+      removeSongFromQueueById,
+      updateSongMetadataInQueue,
       reorderQueue,
       clearQueue,
       jumpToIndex,
@@ -896,6 +927,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       addToQueue,
       playNextInQueue,
       removeFromQueue,
+      removeSongFromQueueById,
+      updateSongMetadataInQueue,
       reorderQueue,
       clearQueue,
       jumpToIndex,

@@ -19,10 +19,13 @@ export const CoverArt: React.FC<CoverArtProps> = ({
   lazy = true,
   iconSize = 24,
 }) => {
-  const { client } = useApp();
+  const { client, coverVersion } = useApp();
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const src = client && coverArtId ? client.getCoverArtUrl(coverArtId, size) : null;
+  const src =
+    client && coverArtId
+      ? client.getCoverArtUrl(coverArtId, size, coverVersion || undefined)
+      : null;
 
   if (!src || failedSrc === src) {
     return (

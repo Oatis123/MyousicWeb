@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type {
   DownloadResolveResponse,
   DownloadSource,
   JobResponse,
-  SuspectTrack,
 } from '../api/sidecar';
 import { Icon } from '../components/Icon';
 import { ViviState } from '../components/ViviState';
@@ -11,7 +10,7 @@ import { useApp } from '../context/AppContext';
 import { useSidecar } from '../context/SidecarContext';
 import { formatDuration, pluralizeRu } from '../utils/format';
 
-type SidecarTab = 'download' | 'suspects' | 'jobs';
+type SidecarTab = 'download' | 'jobs';
 type JobFilter = 'all' | 'active' | 'finished';
 
 const KIND_LABELS: Record<JobResponse['kind'], string> = {
@@ -51,11 +50,19 @@ function formatJobSummary(job: JobResponse): string | null {
       parts.push(`пропущено: ${r.skipped_existing}`);
     }
     if (typeof r.failed === 'number' && r.failed > 0) parts.push(`ошибок: ${r.failed}`);
+    if (Array.isArray(r.trimmed_segments) && r.trimmed_segments.length > 0) {
+      parts.push(`вырезано фрагментов: ${r.trimmed_segments.length}`);
+    }
     if (parts.length > 0) return parts.join(', ');
   } else if (job.kind === 'replace') {
+    const parts: string[] = [];
     const oldDur = typeof r.old_duration === 'number' ? formatDuration(r.old_duration) : null;
     const newDur = typeof r.new_duration === 'number' ? formatDuration(r.new_duration) : null;
-    if (oldDur && newDur) return `Длительность: ${oldDur} → ${newDur}`;
+    if (oldDur && newDur) parts.push(`Длительность: ${oldDur} → ${newDur}`);
+    if (Array.isArray(r.trimmed_segments) && r.trimmed_segments.length > 0) {
+      parts.push(`вырезано фрагментов: ${r.trimmed_segments.length}`);
+    }
+    if (parts.length > 0) return parts.join(', ');
   } else if (job.kind === 'lyrics_sync') {
     const parts: string[] = [];
     if (typeof r.synced_saved === 'number') parts.push(`синхр.: ${r.synced_saved}`);
@@ -94,7 +101,6 @@ export const SidecarView: React.FC = () => {
     refreshJobs,
     trackJob,
     deleteJob,
-    openReplaceModal,
   } = useSidecar();
 
   const [tab, setTab] = useState<SidecarTab>('download');
@@ -105,44 +111,17 @@ export const SidecarView: React.FC = () => {
   const [playlistName, setPlaylistName] = useState('');
   const [fetchLyrics, setFetchLyrics] = useState(true);
   const [skipExisting, setSkipExisting] = useState(true);
+  const [trimNonMusic, setTrimNonMusic] = useState(true);
   const [resolving, setResolving] = useState(false);
   const [resolved, setResolved] = useState<DownloadResolveResponse | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [queueing, setQueueing] = useState(false);
-
-  // Suspects state
-  const [suspects, setSuspects] = useState<SuspectTrack[]>([]);
-  const [suspectsLoading, setSuspectsLoading] = useState(false);
-  const [suspectsLoaded, setSuspectsLoaded] = useState(false);
-  const [suspectsError, setSuspectsError] = useState<string | null>(null);
-  const [autoReplacingId, setAutoReplacingId] = useState<string | null>(null);
 
   // Jobs state
   const [jobFilter, setJobFilter] = useState<JobFilter>('all');
   const [syncForce, setSyncForce] = useState(false);
   const [startingSync, setStartingSync] = useState(false);
   const [deletingJobId, setDeletingJobId] = useState<string | null>(null);
-
-  const loadSuspects = useCallback(async () => {
-    if (!sidecar) return;
-    setSuspectsLoading(true);
-    setSuspectsError(null);
-    try {
-      const list = await sidecar.getSuspectTracks(100);
-      setSuspects(list);
-      setSuspectsLoaded(true);
-    } catch (err) {
-      setSuspectsError(err instanceof Error ? err.message : 'Не удалось проверить библиотеку');
-    } finally {
-      setSuspectsLoading(false);
-    }
-  }, [sidecar]);
-
-  useEffect(() => {
-    if (tab === 'suspects' && !suspectsLoaded && sidecarAvailable === true) {
-      void loadSuspects();
-    }
-  }, [loadSuspects, sidecarAvailable, suspectsLoaded, tab]);
 
   useEffect(() => {
     if (tab === 'jobs' && sidecarAvailable === true) {
@@ -177,6 +156,7 @@ export const SidecarView: React.FC = () => {
         playlist_name: playlistName.trim() || null,
         fetch_lyrics: fetchLyrics,
         skip_existing: skipExisting,
+        trim_non_music: trimNonMusic,
       });
       trackJob(job);
       pushToast({ message: 'Загрузка добавлена в очередь', tone: 'ok' });
@@ -189,23 +169,6 @@ export const SidecarView: React.FC = () => {
       pushToast({ message, tone: 'danger' });
     } finally {
       setQueueing(false);
-    }
-  };
-
-  const handleAutoReplace = async (track: SuspectTrack) => {
-    if (!sidecar || autoReplacingId) return;
-    setAutoReplacingId(track.song_id);
-    try {
-      const job = await sidecar.replaceTrack(track.song_id, { auto: true, fetch_lyrics: false });
-      trackJob(job);
-      pushToast({ message: `Автозамена в очереди: ${track.title}`, tone: 'ok' });
-    } catch (err) {
-      pushToast({
-        message: err instanceof Error ? err.message : 'Не удалось запустить автозамену',
-        tone: 'danger',
-      });
-    } finally {
-      setAutoReplacingId(null);
     }
   };
 
@@ -299,15 +262,6 @@ export const SidecarView: React.FC = () => {
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'suspects'}
-            aria-pressed={tab === 'suspects'}
-            onClick={() => setTab('suspects')}
-          >
-            Замена треков
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={tab === 'jobs'}
             aria-pressed={tab === 'jobs'}
             onClick={() => setTab('jobs')}
@@ -397,6 +351,16 @@ export const SidecarView: React.FC = () => {
                   onChange={(e) => setSkipExisting(e.target.checked)}
                 />
                 <span>Пропускать существующие</span>
+              </label>
+
+              <label className="sidecar-check-label">
+                <input
+                  type="checkbox"
+                  className="check"
+                  checked={trimNonMusic}
+                  onChange={(e) => setTrimNonMusic(e.target.checked)}
+                />
+                <span>Вырезать не-музыку (SponsorBlock)</span>
               </label>
             </div>
           </form>
@@ -529,104 +493,6 @@ export const SidecarView: React.FC = () => {
                 })}
               </div>
             </section>
-          )}
-        </div>
-      )}
-
-      {tab === 'suspects' && (
-        <div className="sidecar-section-stack">
-          <div className="sidecar-toolbar">
-            <span className="meta" style={{ fontSize: 13 }}>
-              Треки с признаками концертной записи, ремикса, клипа или ускоренной версии
-            </span>
-            <button
-              type="button"
-              className="btn-ghost icon-btn btn-sm"
-              aria-label="Обновить список"
-              title="Обновить список"
-              disabled={suspectsLoading}
-              onClick={() => void loadSuspects()}
-            >
-              <Icon name="refresh" size={16} />
-            </button>
-          </div>
-
-          {suspectsError && (
-            <div className="alert" role="alert">
-              <span className="status-dot danger" />
-              <span>{suspectsError}</span>
-            </div>
-          )}
-
-          {suspectsLoading ? (
-            <div className="sidecar-loading-rows">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="skeleton" style={{ height: 64 }} />
-              ))}
-            </div>
-          ) : suspects.length === 0 ? (
-            <ViviState
-              mood="happy"
-              size={84}
-              title="Подозрительных треков нет"
-              description="В библиотеке не найдено записей с пометками live, remix или music video"
-            />
-          ) : (
-            <div className="suspect-list" role="list">
-              {suspects.map((track) => (
-                <div key={track.song_id} role="listitem" className="suspect-row">
-                  <div className="suspect-info">
-                    <div className="suspect-title-line">
-                      <span className="suspect-title">{track.title}</span>
-                      {track.duration != null && (
-                        <span className="meta tnum" style={{ fontSize: 12 }}>
-                          {formatDuration(track.duration)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="meta" style={{ fontSize: 13 }}>
-                      {[track.artist, track.album].filter(Boolean).join(' — ')}
-                    </div>
-                    <div className="suspect-path mono">{track.path}</div>
-                    {track.reasons.length > 0 && (
-                      <div className="candidate-flags">
-                        {track.reasons.map((reason) => (
-                          <span key={reason} className="flag-chip">
-                            {reason}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="suspect-actions">
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      disabled={autoReplacingId === track.song_id}
-                      onClick={() => void handleAutoReplace(track)}
-                    >
-                      {autoReplacingId === track.song_id ? '...' : 'Автозамена'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm"
-                      onClick={() =>
-                        openReplaceModal({
-                          id: track.song_id,
-                          title: track.title,
-                          artist: track.artist,
-                          album: track.album ?? undefined,
-                          duration: track.duration ?? undefined,
-                        })
-                      }
-                    >
-                      Подобрать
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
           )}
         </div>
       )}

@@ -304,6 +304,14 @@ export class SubsonicClient {
     return res.albumList2?.album ?? [];
   }
 
+  async getSong(id: string, signal?: AbortSignal): Promise<Song> {
+    const res = await this.request<{ song?: Song }>('getSong', { id }, signal);
+    if (!res.song) {
+      throw new SubsonicApiError('Трек не найден');
+    }
+    return res.song;
+  }
+
   async getAlbum(id: string, signal?: AbortSignal): Promise<Album> {
     const res = await this.request<{ album?: Album }>('getAlbum', { id }, signal);
     if (!res.album) {
@@ -489,15 +497,16 @@ export class SubsonicClient {
     return `${this.config.serverUrl}/rest/stream.view?${params.toString()}`;
   }
 
-  getCoverArtUrl(coverArtId?: string, size = 400): string | null {
+  getCoverArtUrl(coverArtId?: string, size = 400, cacheBust?: number): string | null {
     if (!coverArtId || !this.config.serverUrl) return null;
     if (window.myousic?.isDesktop) {
-      return `myousic-cache://cover/${encodeURIComponent(coverArtId)}?size=${size}`;
+      const bust = cacheBust ? `&v=${cacheBust}` : '';
+      return `myousic-cache://cover/${encodeURIComponent(coverArtId)}?size=${size}${bust}`;
     }
-    return this.getUpstreamCoverArtUrl(coverArtId, size);
+    return this.getUpstreamCoverArtUrl(coverArtId, size, cacheBust);
   }
 
-  getUpstreamCoverArtUrl(coverArtId?: string, size = 400): string | null {
+  getUpstreamCoverArtUrl(coverArtId?: string, size = 400, cacheBust?: number): string | null {
     if (!coverArtId || !this.config.serverUrl) return null;
     const params = this.buildAuthParams(true);
     params.set('id', coverArtId);
@@ -506,6 +515,9 @@ export class SubsonicClient {
     }
     if (this.config.accessSecret) {
       params.set('k', this.config.accessSecret);
+    }
+    if (cacheBust) {
+      params.set('v', String(cacheBust));
     }
     return `${this.config.serverUrl}/rest/getCoverArt.view?${params.toString()}`;
   }

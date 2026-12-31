@@ -30,6 +30,7 @@ export const ReplaceTrackModal: React.FC = () => {
   const [query, setQuery] = useState('');
   const [customUrl, setCustomUrl] = useState('');
   const [fetchLyrics, setFetchLyrics] = useState(false);
+  const [trimNonMusic, setTrimNonMusic] = useState(true);
   const [candidates, setCandidates] = useState<TrackCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export const ReplaceTrackModal: React.FC = () => {
       setQuery('');
       setCustomUrl('');
       setFetchLyrics(false);
+      setTrimNonMusic(true);
       setCandidates([]);
       setError(null);
       setSubmittingKey(null);
@@ -91,6 +93,7 @@ export const ReplaceTrackModal: React.FC = () => {
       const job = await sidecar.replaceTrack(replaceModalTarget.id, {
         ...payload,
         fetch_lyrics: fetchLyrics,
+        trim_non_music: trimNonMusic,
       });
       trackJob(job);
       pushToast({
@@ -280,15 +283,26 @@ export const ReplaceTrackModal: React.FC = () => {
               </button>
             </form>
 
-            <label className="sidecar-check-label">
-              <input
-                type="checkbox"
-                className="check"
-                checked={fetchLyrics}
-                onChange={(e) => setFetchLyrics(e.target.checked)}
-              />
-              <span>Перезагрузить текст песни (.lrc) после замены</span>
-            </label>
+            <div className="sidecar-check-row">
+              <label className="sidecar-check-label">
+                <input
+                  type="checkbox"
+                  className="check"
+                  checked={trimNonMusic}
+                  onChange={(e) => setTrimNonMusic(e.target.checked)}
+                />
+                <span>Вырезать не-музыку (SponsorBlock)</span>
+              </label>
+              <label className="sidecar-check-label">
+                <input
+                  type="checkbox"
+                  className="check"
+                  checked={fetchLyrics}
+                  onChange={(e) => setFetchLyrics(e.target.checked)}
+                />
+                <span>Перезагрузить текст песни (.lrc)</span>
+              </label>
+            </div>
           </div>
         </>
       )}

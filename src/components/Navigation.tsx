@@ -15,8 +15,9 @@ const NAV_ITEMS: NavEntry[] = [
   { view: 'albums', label: 'Альбомы', icon: 'grid', matchViews: ['albums', 'album'] },
   { view: 'playlists', label: 'Плейлисты', icon: 'list', matchViews: ['playlists'] },
   { view: 'artists', label: 'Артисты', icon: 'user', matchViews: ['artists', 'artist'] },
-  { view: 'search', label: 'Поиск', icon: 'search', matchViews: ['search'] },
   { view: 'downloads', label: 'Загрузки', icon: 'download', matchViews: ['downloads'] },
+  { view: 'editor', label: 'Редактор', icon: 'edit', matchViews: ['editor'] },
+  { view: 'stats', label: 'Статистика', icon: 'chart', matchViews: ['stats'] },
 ];
 
 const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
@@ -39,6 +40,8 @@ const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     else if (view === 'playlists') navigate({ view: 'playlists' });
     else if (view === 'artists') navigate({ view: 'artists' });
     else if (view === 'downloads') navigate({ view: 'downloads' });
+    else if (view === 'editor') navigate({ view: 'editor' });
+    else if (view === 'stats') navigate({ view: 'stats' });
     else if (view === 'settings') navigate({ view: 'settings' });
     onNavigate?.();
   };
@@ -54,7 +57,11 @@ const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     <>
       <div className="app-sidebar-scroll">
         <nav className="app-nav-group" aria-label="Разделы библиотеки">
-          {NAV_ITEMS.filter((item) => item.view !== 'downloads' || sidecarAvailable !== false).map(
+          {NAV_ITEMS.filter(
+            (item) =>
+              (item.view !== 'downloads' && item.view !== 'editor' && item.view !== 'stats') ||
+              sidecarAvailable !== false,
+          ).map(
             (item) => {
               const active = item.matchViews.includes(route.view);
               return (

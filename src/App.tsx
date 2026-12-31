@@ -24,6 +24,8 @@ import { PlaylistsView } from './views/PlaylistsView';
 import { SearchView } from './views/SearchView';
 import { SettingsView } from './views/SettingsView';
 import { SidecarView } from './views/SidecarView';
+import { StatsView } from './views/StatsView';
+import { TrackEditorView } from './views/TrackEditorView';
 
 const WorkspaceShell: React.FC = () => {
   const { config, route, navigate, pushToast } = useApp();
@@ -92,6 +94,7 @@ const WorkspaceShell: React.FC = () => {
           message: `Обновление v${state.version} готово к установке`,
           tone: 'ok',
           actionLabel: 'Обновить',
+          durationMs: 12000,
           onAction: () => {
             void updaterApi.installNow();
           },
@@ -146,6 +149,10 @@ const WorkspaceShell: React.FC = () => {
         return <SearchView initialQuery={route.query} />;
       case 'downloads':
         return <SidecarView />;
+      case 'editor':
+        return <TrackEditorView />;
+      case 'stats':
+        return <StatsView />;
     }
   };
 

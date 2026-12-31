@@ -353,6 +353,33 @@ export class MediaDiskCache {
     }
   }
 
+  invalidateCovers(ids?: string[]): void {
+    let files: string[];
+    try {
+      files = fs.readdirSync(this.coversDir);
+    } catch {
+      return;
+    }
+    const needles = (ids ?? []).filter((id) => typeof id === 'string' && id.trim().length > 0);
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+      const metaPath = path.join(this.coversDir, file);
+      const dataPath = metaPath.slice(0, -5) + '.bin';
+      if (needles.length > 0) {
+        const meta = this.readMeta(metaPath);
+        if (meta && !needles.some((needle) => meta.key.includes(needle))) {
+          continue;
+        }
+      }
+      try {
+        if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+      } catch {}
+      try {
+        if (fs.existsSync(dataPath)) fs.unlinkSync(dataPath);
+      } catch {}
+    }
+  }
+
   async handleCoverRequest(coverArtId: string, size: number): Promise<Response> {
     const origin = this.credentials?.serverUrl || '';
     if (!origin || !coverArtId) {
