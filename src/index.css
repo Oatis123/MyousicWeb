@@ -1393,6 +1393,7 @@ dialog.np-stage[open] {
 }
 
 .np-visual-zone {
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1404,11 +1405,8 @@ dialog.np-stage[open] {
 }
 
 .np-cover-frame {
-  height: min(100%, 440px);
-  width: auto;
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 1 / 1;
+  width: min(100cqi, 100cqb, 440px);
+  height: min(100cqi, 100cqb, 440px);
   border: 1px solid var(--line-strong);
   background: var(--raised);
   overflow: hidden;
@@ -1421,11 +1419,8 @@ dialog.np-stage[open] {
 
 .vivi-orbit-stage {
   position: relative;
-  height: min(100%, 520px);
-  width: auto;
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 1 / 1;
+  width: min(100cqi, 100cqb, 520px);
+  height: min(100cqi, 100cqb, 520px);
   display: flex;
   align-items: center;
   justify-content: center;

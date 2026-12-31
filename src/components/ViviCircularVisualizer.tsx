@@ -170,6 +170,10 @@ export const ViviCircularVisualizer: React.FC<ViviCircularVisualizerProps> = ({ 
       const cx = width / 2;
       const cy = height / 2;
       const minDim = Math.min(width, height);
+      if (minDim < 32) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
       const cloudRadius = minDim * 0.2;
       const ringInnerRadius = minDim * 0.3;
       const ringMaxLength = minDim * 0.165;
@@ -178,7 +182,7 @@ export const ViviCircularVisualizer: React.FC<ViviCircularVisualizerProps> = ({ 
       ctx.strokeStyle = palette.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(cx, cy, ringInnerRadius - 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(1, ringInnerRadius - 4), 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.beginPath();
