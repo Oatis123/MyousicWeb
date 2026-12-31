@@ -1,6 +1,6 @@
 {
   "name": "myousic",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Desktop OpenSubsonic / Navidrome client in oatis-style v4.2",
   "author": "Oatis",
   "private": true,

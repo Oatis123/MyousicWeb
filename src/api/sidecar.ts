@@ -104,6 +104,13 @@ export interface SuspectTrack {
   duration: number | null;
   comment: string | null;
   reasons: string[];
+  approved?: boolean;
+}
+
+export interface ApproveTrackResponse {
+  song_id: string;
+  approved: boolean;
+  approved_at?: string;
 }
 
 export interface TrackCandidate {
@@ -474,10 +481,29 @@ export class SidecarClient {
     });
   }
 
-  async getSuspectTracks(limit = 100, signal?: AbortSignal): Promise<SuspectTrack[]> {
+  async getSuspectTracks(
+    limit = 100,
+    includeApproved = false,
+    signal?: AbortSignal,
+  ): Promise<SuspectTrack[]> {
     return this.request<SuspectTrack[]>('/tracks/suspects', {
-      query: { limit },
+      query: {
+        limit,
+        include_approved: includeApproved ? 'true' : 'false',
+      },
       signal,
+    });
+  }
+
+  async approveTrack(songId: string): Promise<ApproveTrackResponse> {
+    return this.request<ApproveTrackResponse>(`/tracks/${encodeURIComponent(songId)}/approve`, {
+      method: 'POST',
+    });
+  }
+
+  async unapproveTrack(songId: string): Promise<ApproveTrackResponse> {
+    return this.request<ApproveTrackResponse>(`/tracks/${encodeURIComponent(songId)}/approve`, {
+      method: 'DELETE',
     });
   }
 

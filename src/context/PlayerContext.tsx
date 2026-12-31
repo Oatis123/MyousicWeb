@@ -58,6 +58,13 @@ interface PlayerContextValue {
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
+// Perceptual cubic taper (approx. -60 dB at 10%, -18 dB at 50%) so low-volume listening has smooth fine control.
+export function volumeToGain(sliderValue: number): number {
+  const clamped = Math.max(0, Math.min(1, sliderValue));
+  if (clamped <= 0) return 0;
+  return clamped * clamped * clamped;
+}
+
 let queueSeq = 0;
 function makeQueueItem(song: Song): QueueItem {
   queueSeq += 1;
@@ -160,7 +167,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const audio = new Audio();
     audio.preload = 'metadata';
     audio.crossOrigin = 'anonymous';
-    audio.volume = volume;
+    audio.volume = volumeToGain(volume);
     audioRef.current = audio;
 
     const onPlay = () => {
@@ -372,11 +379,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => window.clearTimeout(timer);
   }, [client, currentIndex, queue, repeat, streamQuality]);
 
-  // Sync volume & mute to audio element.
+  // Sync volume & mute to audio element using perceptual cubic taper.
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.volume = muted ? 0 : volume;
+    audio.volume = muted ? 0 : volumeToGain(volume);
   }, [volume, muted]);
 
   const playTracks = useCallback((songs: Song[], startIndex = 0, startShuffled = false) => {

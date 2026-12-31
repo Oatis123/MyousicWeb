@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { TrackList } from '../components/TrackList';
 import { ViviState } from '../components/ViviState';
 import { useApp } from '../context/AppContext';
-import { usePlayer } from '../context/PlayerContext';
+import { usePlayer, volumeToGain } from '../context/PlayerContext';
 import { useSidecar } from '../context/SidecarContext';
 import { formatDuration, pluralizeRu } from '../utils/format';
 
@@ -24,7 +24,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 export const SearchView: React.FC<SearchViewProps> = ({ initialQuery = '' }) => {
   const { client, navigate, pushToast } = useApp();
-  const { isPlaying, togglePlay, playTrack } = usePlayer();
+  const { isPlaying, volume, muted, togglePlay, playTrack } = usePlayer();
   const { sidecar, sidecarAvailable, trackJob } = useSidecar();
 
   const [mode, setMode] = useState<SearchMode>('library');
@@ -150,6 +150,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ initialQuery = '' }) => 
     }
     audio.pause();
     audio.src = url;
+    audio.volume = muted ? 0 : volumeToGain(volume);
     audio.currentTime = 0;
     setPreviewUrl(url);
     void audio.play().catch(() => {

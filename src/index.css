@@ -855,7 +855,11 @@ dialog.pl-modal::backdrop {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
+}
+
+.player-track-add-btn {
+  flex-shrink: 0;
 }
 
 .player-idle-hint {
@@ -1534,8 +1538,12 @@ dialog.np-stage[open] {
 
 .np-meta-titles {
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
   overflow: hidden;
+}
+
+.np-add-pl-btn {
+  flex-shrink: 0;
 }
 
 .np-title {
@@ -2595,6 +2603,32 @@ dialog.sidecar-modal::backdrop {
   border-bottom: 1px solid var(--line);
 }
 
+.suspect-row.is-active {
+  background: var(--surface);
+}
+
+.suspect-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.suspect-play-btn {
+  flex-shrink: 0;
+}
+
+.suspect-approve-btn:hover {
+  color: var(--ok);
+}
+
+.suspect-badge-approved {
+  color: var(--ok);
+  border-color: var(--ok);
+  flex-shrink: 0;
+}
+
 .suspect-info {
   display: flex;
   flex-direction: column;
@@ -2735,7 +2769,7 @@ dialog.sidecar-modal::backdrop {
     grid-template-areas:
       "track controls right"
       "timeline timeline timeline";
-    column-gap: 12px;
+    column-gap: 20px;
     row-gap: 6px;
   }
   .player-timeline {
@@ -2850,8 +2884,8 @@ dialog.sidecar-modal::backdrop {
   }
 }
 
-/* Compact / Narrow Window (<= 619px, down to 380px): 3 clean rows, timeline always below controls */
-@media (max-width: 619px) {
+/* Narrow Desktop / Split Window (<= 760px): 3 clean rows so track + add button never crowd transport */
+@media (max-width: 760px) {
   .player-dock {
     padding: 8px 12px 8px;
   }
@@ -2878,7 +2912,7 @@ dialog.sidecar-modal::backdrop {
   }
   .player-volume {
     grid-area: volume;
-    width: clamp(116px, 38vw, 166px);
+    width: clamp(116px, 34vw, 166px);
     justify-self: end;
   }
   .player-cover-btn {
@@ -2893,6 +2927,10 @@ dialog.sidecar-modal::backdrop {
     width: 34px;
     height: 34px;
   }
+}
+
+/* Compact / Narrow Window (<= 619px, down to 380px) */
+@media (max-width: 619px) {
   .app-topbar-search {
     display: none;
   }

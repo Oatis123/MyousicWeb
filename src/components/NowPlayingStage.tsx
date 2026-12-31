@@ -14,7 +14,7 @@ interface NowPlayingStageProps {
 }
 
 export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = false }) => {
-  const { config, navigate } = useApp();
+  const { config, navigate, openAddToPlaylist } = useApp();
   const { sidecarAvailable } = useSidecar();
   const {
     currentSong,
@@ -217,6 +217,15 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
                         {currentSong.year ? <span className="tnum">{currentSong.year}</span> : null}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      className="btn-ghost icon-btn btn-sm np-add-pl-btn"
+                      aria-label="Добавить трек в плейлист"
+                      title="Добавить в плейлист"
+                      onClick={() => openAddToPlaylist(currentSong)}
+                    >
+                      <Icon name="plus" size={17} />
+                    </button>
                   </div>
 
                   {quality && (

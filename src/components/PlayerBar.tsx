@@ -7,7 +7,7 @@ import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
 
 export const PlayerBar: React.FC = () => {
-  const { config, navigate } = useApp();
+  const { config, navigate, openAddToPlaylist } = useApp();
   const { sidecarAvailable } = useSidecar();
   const {
     queue,
@@ -124,6 +124,18 @@ export const PlayerBar: React.FC = () => {
               </span>
             )}
           </div>
+
+          {currentSong && (
+            <button
+              type="button"
+              className="btn-ghost icon-btn btn-sm player-track-add-btn"
+              aria-label="Добавить трек в плейлист"
+              title="Добавить в плейлист"
+              onClick={() => openAddToPlaylist(currentSong)}
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          )}
         </div>
 
         {/* Transport controls (centered symmetrically in the player dock) */}
