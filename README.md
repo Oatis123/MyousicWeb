@@ -32,8 +32,8 @@ Ultra-compact mini-player (activates automatically below `520x440`, down to `340
 
 Grab the Windows x64 build from [Releases](https://github.com/Oatis123/MyousicWeb/releases):
 
-- `myousic-0.1.0-setup.exe` (NSIS installer, supports automatic updates)
-- `myousic-0.1.0-portable.exe` (standalone portable binary)
+- `myousic-*-setup.exe` (NSIS installer, supports automatic updates)
+- `myousic-*-portable.exe` (standalone portable binary)
 
 ## Development
 
