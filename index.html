@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('myousic_theme_v1');
+      if (savedTheme === 'carbon' || savedTheme === 'field' || savedTheme === 'auto') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) {
+          meta.content = savedTheme === 'carbon' ? 'dark' : savedTheme === 'field' ? 'light' : 'dark light';
+        }
+      }
+    } catch (_) {}
+  </script>
+  <title>myousic</title>
+  <link rel="stylesheet" href="./oatis/fonts-local.css" />
+  <link rel="stylesheet" href="./oatis/base.css" />
+  <script defer src="./oatis/oatis-motion.js"></script>
+  <script defer src="./oatis/vivi-cloud.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

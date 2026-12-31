@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M6 6v12"/>
+    <path d="M18 6l-9 6 9 6V6z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M18 6v12"/>
+    <path d="M6 6l9 6-9 6V6z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M3 7h4l10 10h4"/>
+    <path d="M18 14l3 3-3 3"/>
+    <path d="M3 17h4l3-3"/>
+    <path d="M14 10l3-3h4"/>
+    <path d="M18 4l3 3-3 3"/>
+  </symbol>
+  <symbol id="repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M17 3l3 3-3 3"/>
+    <path d="M4 11V8a2 2 0 0 1 2-2h14"/>
+    <path d="M7 21l-3-3 3-3"/>
+    <path d="M20 13v3a2 2 0 0 1-2 2H4"/>
+  </symbol>
+  <symbol id="repeat-one" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M17 3l3 3-3 3"/>
+    <path d="M4 11V8a2 2 0 0 1 2-2h14"/>
+    <path d="M7 21l-3-3 3-3"/>
+    <path d="M20 13v3a2 2 0 0 1-2 2H4"/>
+    <path d="M12 10v5"/>
+    <path d="M10.5 11.2L12 10"/>
+  </symbol>
+  <symbol id="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M3 3l18 18"/>
+    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+    <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.3 4.3"/>
+    <path d="M6.2 6.2A17 17 0 0 0 2.5 12s3.5 7 9.5 7a10.4 10.4 0 0 0 4.8-1.2"/>
+  </symbol>
+  <symbol id="heart-filled" viewBox="0 0 24 24">
+    <path d="M12 20.4l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.6 4.4 2.4 7.3 2.4c1.7 0 3.3.8 4.7 2.2 1.4-1.4 3-2.2 4.7-2.2 2.9 0 5.3 2.2 5.3 5.2 0 3.8-3.4 6.9-8.6 11.5L12 20.4z" fill="currentColor"/>
+  </symbol>
+  <symbol id="expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M15 4h5v5"/>
+    <path d="M20 4l-6 6"/>
+    <path d="M9 20H4v-5"/>
+    <path d="M4 20l6-6"/>
+  </symbol>
+  <symbol id="minimize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M14 10h5V5"/>
+    <path d="M20 4l-6 6"/>
+    <path d="M10 14H5v5"/>
+    <path d="M4 20l6-6"/>
+  </symbol>
+  <symbol id="win-min" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M5 12h14"/>
+  </symbol>
+  <symbol id="win-max" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <rect x="5" y="5" width="14" height="14"/>
+  </symbol>
+  <symbol id="win-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <rect x="5" y="8" width="11" height="11"/>
+    <path d="M8 8V5h11v11h-3"/>
+  </symbol>
+  <symbol id="win-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M6 6l12 12"/>
+    <path d="M18 6L6 18"/>
+  </symbol>
+</svg>
