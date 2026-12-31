@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { formatDuration } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
+import { TrackTimeline } from './TrackTimeline';
 
 export const MiniPlayer: React.FC = () => {
   const {
@@ -10,8 +10,6 @@ export const MiniPlayer: React.FC = () => {
     currentSong,
     isPlaying,
     isBuffering,
-    currentTime,
-    duration,
     volume,
     muted,
     shuffle,
@@ -19,21 +17,13 @@ export const MiniPlayer: React.FC = () => {
     togglePlay,
     next,
     prev,
-    seek,
     setVolume,
     toggleMute,
     toggleShuffle,
     cycleRepeat,
   } = usePlayer();
 
-  const [draggingTime, setDraggingTime] = useState<number | null>(null);
-
-  const effectiveTime = draggingTime ?? currentTime;
-  const maxDuration = duration > 0 ? duration : currentSong?.duration ?? 0;
-  const progressPct = maxDuration > 0 ? Math.min(100, (effectiveTime / maxDuration) * 100) : 0;
   const volumePct = muted ? 0 : Math.round(volume * 100);
-
-  const sliderStyle = { '--slider-progress': `${progressPct}%` } as React.CSSProperties;
   const volumeStyle = { '--slider-progress': `${volumePct}%` } as React.CSSProperties;
 
   const repeatLabel =
@@ -141,47 +131,7 @@ export const MiniPlayer: React.FC = () => {
             </button>
           </div>
 
-          <div className="mini-timeline">
-            <span className="player-time tnum">{formatDuration(effectiveTime)}</span>
-            <div
-              className={`range-wrap ${!currentSong || maxDuration <= 0 ? 'is-disabled' : ''}`}
-              style={sliderStyle}
-            >
-              <div className="range-track" aria-hidden="true">
-                <div className="range-fill" />
-              </div>
-              <input
-                type="range"
-                className="range-slider"
-                aria-label="Позиция воспроизведения"
-                aria-valuetext={`${formatDuration(effectiveTime)} из ${formatDuration(maxDuration)}`}
-                min={0}
-                max={maxDuration || 100}
-                step={0.5}
-                value={Math.min(effectiveTime, maxDuration || 100)}
-                disabled={!currentSong || maxDuration <= 0}
-                onInput={(e) => setDraggingTime(Number((e.target as HTMLInputElement).value))}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setDraggingTime(null);
-                  seek(val);
-                }}
-                onMouseUp={(e) => {
-                  if (draggingTime !== null) {
-                    seek(Number((e.target as HTMLInputElement).value));
-                    setDraggingTime(null);
-                  }
-                }}
-                onTouchEnd={(e) => {
-                  if (draggingTime !== null) {
-                    seek(Number((e.target as HTMLInputElement).value));
-                    setDraggingTime(null);
-                  }
-                }}
-              />
-            </div>
-            <span className="player-time end tnum">{formatDuration(maxDuration)}</span>
-          </div>
+          <TrackTimeline className="mini-timeline" />
 
           <div className="mini-volume">
             <button

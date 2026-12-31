@@ -16,8 +16,6 @@ interface PlayerContextValue {
   currentSong: Song | null;
   isPlaying: boolean;
   isBuffering: boolean;
-  currentTime: number;
-  duration: number;
   volume: number;
   muted: boolean;
   shuffle: boolean;
@@ -56,7 +54,13 @@ interface PlayerContextValue {
   cycleRepeat: () => void;
 }
 
+interface PlayerTimeContextValue {
+  currentTime: number;
+  duration: number;
+}
+
 const PlayerContext = createContext<PlayerContextValue | null>(null);
+const PlayerTimeContext = createContext<PlayerTimeContextValue>({ currentTime: 0, duration: 0 });
 
 // Perceptual cubic taper (approx. -60 dB at 10%, -18 dB at 50%) so low-volume listening has smooth fine control.
 export function volumeToGain(sliderValue: number): number {
@@ -203,8 +207,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         Number.isFinite(audio.duration) && audio.duration > 0
           ? audio.duration
           : stateRef.current.currentSong?.duration || 0;
-      setCurrentTime(time);
-      if (dur > 0) setDuration(dur);
+
+      // Skip UI time ticks while the window is hidden in tray; visibilitychange syncs immediately on return.
+      if (!document.hidden) {
+        setCurrentTime(time);
+        if (dur > 0) setDuration(dur);
+      }
 
       // Standard OpenSubsonic / Last.fm scrobble rule: submit once after 50% or 240s.
       const { currentSong: song, client: api } = stateRef.current;
@@ -216,6 +224,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        setCurrentTime(audio.currentTime || 0);
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setDuration(audio.duration);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const onEnded = () => {
       const { queue: q, currentIndex: idx, repeat: rep } = stateRef.current;
@@ -270,6 +288,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     audio.addEventListener('error', onError);
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       audio.pause();
       audio.src = '';
       audio.removeEventListener('play', onPlay);
@@ -574,17 +593,34 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  const seek = useCallback((seconds: number) => {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(seconds)) return;
-    const maxDur =
-      Number.isFinite(audio.duration) && audio.duration > 0
-        ? audio.duration
-        : stateRef.current.currentSong?.duration || 0;
-    const clamped = Math.max(0, maxDur > 0 ? Math.min(seconds, maxDur) : seconds);
-    audio.currentTime = clamped;
-    setCurrentTime(clamped);
+  const syncMediaSessionPosition = useCallback((posSeconds: number, durSeconds: number, playing: boolean) => {
+    if (!('mediaSession' in navigator) || !durSeconds || durSeconds <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: durSeconds,
+        playbackRate: playing ? 1 : 0,
+        position: Math.max(0, Math.min(posSeconds, durSeconds)),
+      });
+    } catch {
+      // Ignore if browser rejects transient position state.
+    }
   }, []);
+
+  const seek = useCallback(
+    (seconds: number) => {
+      const audio = audioRef.current;
+      if (!audio || !Number.isFinite(seconds)) return;
+      const maxDur =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : stateRef.current.currentSong?.duration || 0;
+      const clamped = Math.max(0, maxDur > 0 ? Math.min(seconds, maxDur) : seconds);
+      audio.currentTime = clamped;
+      setCurrentTime(clamped);
+      syncMediaSessionPosition(clamped, maxDur, stateRef.current.isPlaying);
+    },
+    [syncMediaSessionPosition],
+  );
 
   const setVolume = useCallback((value: number) => {
     const clamped = Math.max(0, Math.min(1, value));
@@ -700,18 +736,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [currentSong, isPlaying]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
     if (!currentSong || !duration || duration <= 0) return;
-    try {
-      navigator.mediaSession.setPositionState({
-        duration,
-        playbackRate: 1,
-        position: Math.min(currentTime, duration),
-      });
-    } catch {
-      // Ignore if browser rejects transient position state.
-    }
-  }, [currentSong, currentTime, duration]);
+    syncMediaSessionPosition(audioRef.current?.currentTime ?? 0, duration, isPlaying);
+  }, [currentSong, duration, isPlaying, syncMediaSessionPosition]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
@@ -858,6 +885,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [next, prev, seek, toggleLyrics, toggleMute, toggleNowPlaying, togglePlay, toggleQueue]);
 
+  const timeValue = useMemo<PlayerTimeContextValue>(
+    () => ({ currentTime, duration }),
+    [currentTime, duration],
+  );
+
   const value = useMemo<PlayerContextValue>(
     () => ({
       queue,
@@ -865,8 +897,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       currentSong,
       isPlaying,
       isBuffering,
-      currentTime,
-      duration,
       volume,
       muted,
       shuffle,
@@ -910,8 +940,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       currentSong,
       isPlaying,
       isBuffering,
-      currentTime,
-      duration,
       volume,
       muted,
       shuffle,
@@ -950,11 +978,19 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ],
   );
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  return (
+    <PlayerContext.Provider value={value}>
+      <PlayerTimeContext.Provider value={timeValue}>{children}</PlayerTimeContext.Provider>
+    </PlayerContext.Provider>
+  );
 };
 
 export function usePlayer(): PlayerContextValue {
   const ctx = useContext(PlayerContext);
   if (!ctx) throw new Error('usePlayer must be used inside PlayerProvider');
   return ctx;
+}
+
+export function usePlayerTime(): PlayerTimeContextValue {
+  return useContext(PlayerTimeContext);
 }

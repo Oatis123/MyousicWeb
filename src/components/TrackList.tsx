@@ -16,7 +16,7 @@ interface TrackListProps {
   onRemoveTrack?: (index: number, song: Song) => void;
 }
 
-export const TrackList: React.FC<TrackListProps> = ({
+export const TrackList: React.FC<TrackListProps> = React.memo(({
   songs,
   showCover = true,
   showAlbum = true,
@@ -194,4 +194,6 @@ export const TrackList: React.FC<TrackListProps> = ({
       })}
     </div>
   );
-};
+});
+
+TrackList.displayName = 'TrackList';

@@ -431,6 +431,16 @@ function createMainWindow(): void {
     mainWindow.webContents.send('window:maximized-changed', mainWindow.isMaximized());
   };
 
+  const emitVisibility = (visible: boolean) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window:visibility-changed', visible);
+  };
+
+  mainWindow.on('hide', () => emitVisibility(false));
+  mainWindow.on('minimize', () => emitVisibility(false));
+  mainWindow.on('show', () => emitVisibility(true));
+  mainWindow.on('restore', () => emitVisibility(true));
+
   mainWindow.on('maximize', () => {
     emitMaximized();
     if (mainWindow) saveWindowState(mainWindow);

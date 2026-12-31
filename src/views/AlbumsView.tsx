@@ -15,13 +15,27 @@ const ALBUM_TABS: { id: AlbumListType; label: string }[] = [
 
 const PAGE_SIZE = 24;
 
+interface AlbumsViewCache {
+  serverUrl: string;
+  sortType: AlbumListType;
+  albums: Album[];
+  hasMore: boolean;
+}
+
+let albumsViewCache: AlbumsViewCache | null = null;
+
 export const AlbumsView: React.FC = () => {
   const { client } = useApp();
-  const [sortType, setSortType] = useState<AlbumListType>('newest');
-  const [albums, setAlbums] = useState<Album[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCache =
+    client && albumsViewCache && albumsViewCache.serverUrl === client.baseUrl
+      ? albumsViewCache
+      : null;
+
+  const [sortType, setSortType] = useState<AlbumListType>(initialCache?.sortType ?? 'newest');
+  const [albums, setAlbums] = useState<Album[]>(initialCache?.albums ?? []);
+  const [loading, setLoading] = useState(!initialCache);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialCache?.hasMore ?? true);
   const [error, setError] = useState<string | null>(null);
 
   const loadAlbums = useCallback(
@@ -36,8 +50,18 @@ export const AlbumsView: React.FC = () => {
       try {
         const list = await client.getAlbumList2(type, PAGE_SIZE, offset, signal);
         if (signal?.aborted) return;
-        setAlbums((prev) => (append ? [...prev, ...list] : list));
-        setHasMore(type !== 'random' && list.length === PAGE_SIZE);
+        const nextHasMore = type !== 'random' && list.length === PAGE_SIZE;
+        setAlbums((prev) => {
+          const nextAlbums = append ? [...prev, ...list] : list;
+          albumsViewCache = {
+            serverUrl: client.baseUrl,
+            sortType: type,
+            albums: nextAlbums,
+            hasMore: nextHasMore,
+          };
+          return nextAlbums;
+        });
+        setHasMore(nextHasMore);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Не удалось загрузить альбомы');
@@ -52,10 +76,22 @@ export const AlbumsView: React.FC = () => {
   );
 
   useEffect(() => {
+    if (
+      client &&
+      albumsViewCache &&
+      albumsViewCache.serverUrl === client.baseUrl &&
+      albumsViewCache.sortType === sortType &&
+      albumsViewCache.albums.length > 0
+    ) {
+      setAlbums(albumsViewCache.albums);
+      setHasMore(albumsViewCache.hasMore);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     void loadAlbums(sortType, 0, false, controller.signal);
     return () => controller.abort();
-  }, [sortType, loadAlbums]);
+  }, [client, sortType, loadAlbums]);
 
   return (
     <div className="enter">

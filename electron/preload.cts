@@ -52,6 +52,15 @@ const api = {
         ipcRenderer.removeListener('window:maximized-changed', listener);
       };
     },
+    onVisibilityChange: (callback: (visible: boolean) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, visible: boolean) => {
+        callback(visible);
+      };
+      ipcRenderer.on('window:visibility-changed', listener);
+      return () => {
+        ipcRenderer.removeListener('window:visibility-changed', listener);
+      };
+    },
   },
   theme: {
     set: (mode: ThemeMode) => ipcRenderer.invoke('theme:set', mode) as Promise<void>,

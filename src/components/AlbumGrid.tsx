@@ -10,7 +10,7 @@ interface AlbumGridProps {
   highlightFirst?: boolean;
 }
 
-export const AlbumGrid: React.FC<AlbumGridProps> = ({ albums, highlightFirst = false }) => {
+export const AlbumGrid: React.FC<AlbumGridProps> = React.memo(({ albums, highlightFirst = false }) => {
   const { client, navigate, pushToast } = useApp();
   const { playTracks } = usePlayer();
 
@@ -84,4 +84,6 @@ export const AlbumGrid: React.FC<AlbumGridProps> = ({ albums, highlightFirst = f
       ))}
     </div>
   );
-};
+});
+
+AlbumGrid.displayName = 'AlbumGrid';

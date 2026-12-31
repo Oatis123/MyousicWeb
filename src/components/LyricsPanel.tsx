@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LyricsResponse } from '../api/sidecar';
 import { useApp } from '../context/AppContext';
-import { usePlayer } from '../context/PlayerContext';
+import { usePlayer, usePlayerTime } from '../context/PlayerContext';
 import { useSidecar } from '../context/SidecarContext';
 import { Icon } from './Icon';
 import { ViviState } from './ViviState';
@@ -16,7 +16,8 @@ export const LyricsContent: React.FC<LyricsContentProps> = ({
   onClose,
 }) => {
   const { pushToast } = useApp();
-  const { currentSong, currentTime, seek } = usePlayer();
+  const { currentSong, seek } = usePlayer();
+  const { currentTime } = usePlayerTime();
   const {
     sidecar,
     sidecarAvailable,

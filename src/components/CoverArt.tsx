@@ -11,7 +11,7 @@ interface CoverArtProps {
   iconSize?: number;
 }
 
-export const CoverArt: React.FC<CoverArtProps> = ({
+export const CoverArt: React.FC<CoverArtProps> = React.memo(({
   coverArtId,
   alt,
   size = 360,
@@ -58,4 +58,6 @@ export const CoverArt: React.FC<CoverArtProps> = ({
       {...fetchPriorityProp}
     />
   );
-};
+});
+
+CoverArt.displayName = 'CoverArt';

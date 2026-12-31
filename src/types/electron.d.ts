@@ -43,6 +43,7 @@ export interface MyousicDesktopAPI {
     isMaximized: () => Promise<boolean>;
     restoreNormalSize: () => Promise<void>;
     onMaximizedChange: (callback: (maximized: boolean) => void) => () => void;
+    onVisibilityChange: (callback: (visible: boolean) => void) => () => void;
   };
   theme: {
     set: (mode: ThemeMode) => Promise<void>;

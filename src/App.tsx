@@ -10,6 +10,7 @@ import { AddToPlaylistModal } from './components/PlaylistModals';
 import { QueuePanel } from './components/QueuePanel';
 import { ReplaceTrackModal } from './components/ReplaceTrackModal';
 import { ToastStack } from './components/ToastStack';
+import { WindowControls } from './components/WindowControls';
 import { AppProvider, useApp } from './context/AppContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { SidecarProvider } from './context/SidecarContext';
@@ -29,7 +30,7 @@ import { TrackEditorView } from './views/TrackEditorView';
 
 const WorkspaceShell: React.FC = () => {
   const { config, route, navigate, pushToast } = useApp();
-  const { queueOpen, lyricsOpen } = usePlayer();
+  const { queueOpen, lyricsOpen, nowPlayingOpen } = usePlayer();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => loadSidebarCollapsed());
   const [isNarrow, setIsNarrow] = useState<boolean>(
@@ -42,13 +43,68 @@ const WorkspaceShell: React.FC = () => {
       window.innerHeight <= 440,
   );
   const [quickSearch, setQuickSearch] = useState('');
-  const [isMaximized, setIsMaximized] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
+  const scrollPositionsRef = useRef<Map<string, number>>(new Map());
+  const savedScrollBeforeOverlayRef = useRef<number | null>(null);
+  const prevOverlayActiveRef = useRef(false);
 
-  // Scroll workspace back to top on view change.
+  const routeKey =
+    route.view === 'album' || route.view === 'playlist' || route.view === 'artist'
+      ? `${route.view}:${route.id}`
+      : route.view === 'search'
+        ? `search:${route.query ?? ''}`
+        : route.view;
+
+  // Save current scroll position continuously per route, and restore on returning to list views.
   useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [route]);
+    const main = mainRef.current;
+    if (!main) return;
+    const isListRoute =
+      route.view === 'home' ||
+      route.view === 'albums' ||
+      route.view === 'playlists' ||
+      route.view === 'artists' ||
+      route.view === 'downloads' ||
+      route.view === 'editor' ||
+      route.view === 'stats';
+    const saved = isListRoute ? scrollPositionsRef.current.get(routeKey) : undefined;
+    const targetTop = typeof saved === 'number' ? saved : 0;
+    const rafId = window.requestAnimationFrame(() => {
+      if (mainRef.current) {
+        mainRef.current.scrollTop = targetTop;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [routeKey, route.view]);
+
+  // Preserve exact <main> scroll position across fullscreen NowPlayingStage & MiniPlayer transitions.
+  const overlayActive = Boolean(config) && (nowPlayingOpen || isUltraCompact);
+  useEffect(() => {
+    const wasActive = prevOverlayActiveRef.current;
+    prevOverlayActiveRef.current = overlayActive;
+
+    if (!wasActive && overlayActive) {
+      if (mainRef.current) {
+        savedScrollBeforeOverlayRef.current = mainRef.current.scrollTop;
+        scrollPositionsRef.current.set(routeKey, mainRef.current.scrollTop);
+      }
+    } else if (wasActive && !overlayActive) {
+      const target =
+        savedScrollBeforeOverlayRef.current ?? scrollPositionsRef.current.get(routeKey) ?? 0;
+      savedScrollBeforeOverlayRef.current = null;
+      const restore = () => {
+        if (mainRef.current) {
+          mainRef.current.scrollTop = target;
+        }
+      };
+      restore();
+      const raf1 = window.requestAnimationFrame(() => {
+        restore();
+        window.requestAnimationFrame(restore);
+      });
+      return () => window.cancelAnimationFrame(raf1);
+    }
+  }, [overlayActive, routeKey]);
 
   // Track narrow & ultra-compact breakpoints automatically on window resize.
   useEffect(() => {
@@ -82,6 +138,27 @@ const WorkspaceShell: React.FC = () => {
     }
   };
 
+  // Pause visual animations & canvas loops immediately when hidden/minimized to tray (audio keeps playing).
+  useEffect(() => {
+    const syncHidden = (hidden: boolean) => {
+      if (hidden) {
+        document.documentElement.dataset.windowHidden = 'true';
+      } else {
+        delete document.documentElement.dataset.windowHidden;
+      }
+    };
+    const onDocVisibility = () => syncHidden(document.hidden);
+    document.addEventListener('visibilitychange', onDocVisibility);
+    const unsubWindow = window.myousic?.window.onVisibilityChange((visible) => {
+      syncHidden(!visible);
+    });
+    return () => {
+      document.removeEventListener('visibilitychange', onDocVisibility);
+      unsubWindow?.();
+      delete document.documentElement.dataset.windowHidden;
+    };
+  }, []);
+
   // Notify once when an Electron auto-update finishes downloading.
   const notifiedVersionRef = useRef<string | null>(null);
   useEffect(() => {
@@ -102,23 +179,6 @@ const WorkspaceShell: React.FC = () => {
       }
     });
   }, [pushToast]);
-
-  // Track Electron window maximized state for custom titlebar controls.
-  useEffect(() => {
-    const desktop = window.myousic;
-    if (!desktop) return;
-    let active = true;
-    void desktop.window.isMaximized().then((value) => {
-      if (active) setIsMaximized(value);
-    });
-    const unsubscribe = desktop.window.onMaximizedChange((value) => {
-      setIsMaximized(value);
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
 
   const handleSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -156,23 +216,15 @@ const WorkspaceShell: React.FC = () => {
     }
   };
 
-  const desktop = window.myousic;
   const showDesktopSidebar = Boolean(config) && !sidebarCollapsed;
   const sidebarExpanded = isNarrow ? mobileNavOpen : !sidebarCollapsed;
-
-  // Automatically switch to full-window ultra-compact mini-player when window is shrunk small.
-  if (config && isUltraCompact) {
-    return (
-      <>
-        <MiniPlayer />
-        <NowPlayingStage suppressed />
-        <ToastStack />
-      </>
-    );
-  }
+  const showMiniPlayer = Boolean(config) && isUltraCompact;
 
   return (
-    <div className="app-root">
+    <>
+      {showMiniPlayer && <MiniPlayer />}
+
+      <div className={`app-root ${showMiniPlayer ? 'is-hidden-for-mini' : ''}`}>
       <header className={`app-topbar ${showDesktopSidebar ? 'has-sidebar' : ''}`}>
         <div className="app-topbar-brand">
           {config && (
@@ -228,37 +280,7 @@ const WorkspaceShell: React.FC = () => {
           )}
         </div>
 
-        {desktop && (
-          <div className="window-controls" role="group" aria-label="Управление окном">
-            <button
-              type="button"
-              className="win-btn"
-              aria-label="Свернуть окно"
-              title="Свернуть"
-              onClick={() => void desktop.window.minimize()}
-            >
-              <Icon name="win-min" size={14} />
-            </button>
-            <button
-              type="button"
-              className="win-btn"
-              aria-label={isMaximized ? 'Восстановить размер окна' : 'Развернуть окно'}
-              title={isMaximized ? 'Восстановить' : 'Развернуть'}
-              onClick={() => void desktop.window.toggleMaximize()}
-            >
-              <Icon name={isMaximized ? 'win-restore' : 'win-max'} size={14} />
-            </button>
-            <button
-              type="button"
-              className="win-btn win-btn-close"
-              aria-label="Закрыть окно"
-              title="Закрыть"
-              onClick={() => void desktop.window.close()}
-            >
-              <Icon name="win-close" size={14} />
-            </button>
-          </div>
-        )}
+        <WindowControls />
       </header>
 
       <div
@@ -267,7 +289,15 @@ const WorkspaceShell: React.FC = () => {
         } ${config && (queueOpen || lyricsOpen) ? 'has-queue' : ''}`}
       >
         {showDesktopSidebar && <Sidebar />}
-        <main ref={mainRef} className="app-main">
+        <main
+          ref={mainRef}
+          className="app-main"
+          onScroll={(e) => {
+            if (!overlayActive) {
+              scrollPositionsRef.current.set(routeKey, e.currentTarget.scrollTop);
+            }
+          }}
+        >
           <div className="app-main-inner">{renderMainView()}</div>
         </main>
         {config && <QueuePanel />}
@@ -279,14 +309,15 @@ const WorkspaceShell: React.FC = () => {
       {config && (
         <>
           <MobileNavDrawer open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
-          <NowPlayingStage />
+          <NowPlayingStage suppressed={showMiniPlayer} />
           <AddToPlaylistModal />
           <LyricsPickerModal />
           <ReplaceTrackModal />
         </>
       )}
+      </div>
       <ToastStack />
-    </div>
+    </>
   );
 };
 
