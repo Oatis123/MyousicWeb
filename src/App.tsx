@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from './components/Icon';
+import { LyricsPanel } from './components/LyricsPanel';
+import { LyricsPickerModal } from './components/LyricsPickerModal';
 import { MiniPlayer } from './components/MiniPlayer';
 import { MobileNavDrawer, Sidebar } from './components/Navigation';
 import { NowPlayingStage } from './components/NowPlayingStage';
 import { PlayerBar } from './components/PlayerBar';
 import { AddToPlaylistModal } from './components/PlaylistModals';
 import { QueuePanel } from './components/QueuePanel';
+import { ReplaceTrackModal } from './components/ReplaceTrackModal';
 import { ToastStack } from './components/ToastStack';
 import { AppProvider, useApp } from './context/AppContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
+import { SidecarProvider } from './context/SidecarContext';
 import { loadSidebarCollapsed, saveSidebarCollapsed } from './store/config';
 import { AlbumDetailView } from './views/AlbumDetailView';
 import { AlbumsView } from './views/AlbumsView';
@@ -19,10 +23,11 @@ import { PlaylistDetailView } from './views/PlaylistDetailView';
 import { PlaylistsView } from './views/PlaylistsView';
 import { SearchView } from './views/SearchView';
 import { SettingsView } from './views/SettingsView';
+import { SidecarView } from './views/SidecarView';
 
 const WorkspaceShell: React.FC = () => {
   const { config, route, navigate, pushToast } = useApp();
-  const { queueOpen } = usePlayer();
+  const { queueOpen, lyricsOpen } = usePlayer();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => loadSidebarCollapsed());
   const [isNarrow, setIsNarrow] = useState<boolean>(
@@ -139,6 +144,8 @@ const WorkspaceShell: React.FC = () => {
         return <ArtistDetailView artistId={route.id} />;
       case 'search':
         return <SearchView initialQuery={route.query} />;
+      case 'downloads':
+        return <SidecarView />;
     }
   };
 
@@ -250,13 +257,14 @@ const WorkspaceShell: React.FC = () => {
       <div
         className={`app-body ${!config ? 'no-sidebar' : ''} ${
           config && sidebarCollapsed ? 'sidebar-collapsed' : ''
-        } ${config && queueOpen ? 'has-queue' : ''}`}
+        } ${config && (queueOpen || lyricsOpen) ? 'has-queue' : ''}`}
       >
         {showDesktopSidebar && <Sidebar />}
         <main ref={mainRef} className="app-main">
           <div className="app-main-inner">{renderMainView()}</div>
         </main>
         {config && <QueuePanel />}
+        {config && <LyricsPanel />}
       </div>
 
       {config && <PlayerBar />}
@@ -266,6 +274,8 @@ const WorkspaceShell: React.FC = () => {
           <MobileNavDrawer open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
           <NowPlayingStage />
           <AddToPlaylistModal />
+          <LyricsPickerModal />
+          <ReplaceTrackModal />
         </>
       )}
       <ToastStack />
@@ -276,7 +286,9 @@ const WorkspaceShell: React.FC = () => {
 export const App: React.FC = () => (
   <AppProvider>
     <PlayerProvider>
-      <WorkspaceShell />
+      <SidecarProvider>
+        <WorkspaceShell />
+      </SidecarProvider>
     </PlayerProvider>
   </AppProvider>
 );

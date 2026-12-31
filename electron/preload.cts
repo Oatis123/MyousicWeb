@@ -63,6 +63,8 @@ const api = {
   cache: {
     preloadTrack: (payload: { songId: string; quality: string; bitRate?: number }) =>
       ipcRenderer.invoke('cache:preload-track', payload) as Promise<void>,
+    invalidateTrack: (songId: string) =>
+      ipcRenderer.invoke('cache:invalidate-track', songId) as Promise<void>,
     getStats: () => ipcRenderer.invoke('cache:get-stats') as Promise<DesktopCacheStats>,
     clear: () => ipcRenderer.invoke('cache:clear') as Promise<DesktopCacheStats>,
   },

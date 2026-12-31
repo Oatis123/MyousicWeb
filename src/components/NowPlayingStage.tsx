@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlayer } from '../context/PlayerContext';
+import { useSidecar } from '../context/SidecarContext';
 import { formatDuration, getTrackQualityParts } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
+import { LyricsContent } from './LyricsPanel';
 import { QueueContent } from './QueuePanel';
 import { ViviCircularVisualizer } from './ViviCircularVisualizer';
 
@@ -13,6 +15,7 @@ interface NowPlayingStageProps {
 
 export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = false }) => {
   const { config, navigate } = useApp();
+  const { sidecarAvailable, openReplaceModal } = useSidecar();
   const {
     currentSong,
     isPlaying,
@@ -23,8 +26,10 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
     muted,
     shuffle,
     repeat,
+    lyricsOpen,
     nowPlayingOpen,
     setNowPlayingOpen,
+    toggleLyrics,
     togglePlay,
     next,
     prev,
@@ -110,6 +115,38 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
               </div>
 
               <div className="np-topbar-actions">
+                {sidecarAvailable !== false && (
+                  <button
+                    type="button"
+                    className={`btn-ghost icon-btn btn-sm ${lyricsOpen ? 'player-toggle-active' : ''}`}
+                    aria-label="Текст песни"
+                    aria-pressed={lyricsOpen}
+                    title="Текст песни (L)"
+                    onClick={toggleLyrics}
+                  >
+                    <Icon name="note" size={16} />
+                  </button>
+                )}
+                {sidecarAvailable === true && (
+                  <button
+                    type="button"
+                    className="btn-ghost icon-btn btn-sm"
+                    aria-label="Заменить аудио трека"
+                    title="Заменить аудио"
+                    onClick={() =>
+                      openReplaceModal({
+                        id: currentSong.id,
+                        title: currentSong.title,
+                        artist: currentSong.artist,
+                        album: currentSong.album,
+                        duration: currentSong.duration,
+                        coverArt: currentSong.coverArt,
+                      })
+                    }
+                  >
+                    <Icon name="refresh" size={16} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`btn-ghost icon-btn btn-sm ${queueOpenInStage ? 'player-toggle-active' : ''}`}
@@ -132,26 +169,34 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
             </header>
 
             <div className="np-body">
-              <div className="np-visual-zone">
-                {showLargeCover ? (
-                  <button
-                    type="button"
-                    className="np-cover-frame np-stage-switch"
-                    aria-label="Вернуть визуализатор Vivi"
-                    title="Нажмите, чтобы вернуть визуализатор Vivi"
-                    onClick={() => setShowLargeCover(false)}
-                  >
-                    <CoverArt
-                      coverArtId={currentSong.coverArt}
-                      alt={currentSong.album || currentSong.title}
-                      size={640}
-                      priority="high"
-                      lazy={false}
-                      iconSize={56}
-                    />
-                  </button>
-                ) : (
-                  <ViviCircularVisualizer active={nowPlayingOpen} />
+              <div className={`np-stage-center ${lyricsOpen && sidecarAvailable !== false ? 'has-lyrics' : ''}`}>
+                <div className="np-visual-zone">
+                  {showLargeCover ? (
+                    <button
+                      type="button"
+                      className="np-cover-frame np-stage-switch"
+                      aria-label="Вернуть визуализатор Vivi"
+                      title="Нажмите, чтобы вернуть визуализатор Vivi"
+                      onClick={() => setShowLargeCover(false)}
+                    >
+                      <CoverArt
+                        coverArtId={currentSong.coverArt}
+                        alt={currentSong.album || currentSong.title}
+                        size={640}
+                        priority="high"
+                        lazy={false}
+                        iconSize={56}
+                      />
+                    </button>
+                  ) : (
+                    <ViviCircularVisualizer active={nowPlayingOpen} />
+                  )}
+                </div>
+
+                {lyricsOpen && sidecarAvailable !== false && (
+                  <div className="np-lyrics-zone">
+                    <LyricsContent variant="stage" />
+                  </div>
                 )}
               </div>
 

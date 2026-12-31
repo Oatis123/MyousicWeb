@@ -258,7 +258,7 @@ function setupNetworkHooks(): void {
           }
 
           headers['Access-Control-Allow-Origin'] = ['*'];
-          headers['Access-Control-Allow-Methods'] = ['GET, POST, HEAD, OPTIONS'];
+          headers['Access-Control-Allow-Methods'] = ['GET, POST, PUT, DELETE, HEAD, OPTIONS'];
           headers['Access-Control-Allow-Headers'] = ['*'];
           headers['Access-Control-Expose-Headers'] = [
             'Content-Length, Content-Range, Accept-Ranges, Content-Type',
@@ -579,6 +579,11 @@ function setupIpc(): void {
         limitBytes: 2 * 1024 * 1024 * 1024,
       }
     );
+  });
+
+  ipcMain.handle('cache:invalidate-track', (_event, songId: string) => {
+    if (!mediaCache || !songId) return;
+    mediaCache.invalidateTrack(songId);
   });
 
   ipcMain.handle('settings:set-minimize-to-tray', (_event, enabled: boolean) => {

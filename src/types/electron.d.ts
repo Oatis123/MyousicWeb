@@ -52,6 +52,7 @@ export interface MyousicDesktopAPI {
   };
   cache: {
     preloadTrack: (payload: { songId: string; quality: string; bitRate?: number }) => Promise<void>;
+    invalidateTrack: (songId: string) => Promise<void>;
     getStats: () => Promise<DesktopCacheStats>;
     clear: () => Promise<DesktopCacheStats>;
   };

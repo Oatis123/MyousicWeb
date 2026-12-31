@@ -2,6 +2,7 @@ import React from 'react';
 import type { Song } from '../api/subsonic';
 import { useApp } from '../context/AppContext';
 import { usePlayer } from '../context/PlayerContext';
+import { useSidecar } from '../context/SidecarContext';
 import { formatDuration } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
@@ -25,6 +26,7 @@ export const TrackList: React.FC<TrackListProps> = ({
 }) => {
   const { navigate, openAddToPlaylist } = useApp();
   const { currentSong, isPlaying, playTracks, togglePlay, addToQueue, playNextInQueue } = usePlayer();
+  const { sidecarAvailable, openReplaceModal } = useSidecar();
 
   return (
     <div className="track-list" role="list">
@@ -140,6 +142,26 @@ export const TrackList: React.FC<TrackListProps> = ({
               >
                 <Icon name="plus" size={14} />
               </button>
+              {sidecarAvailable === true && (
+                <button
+                  type="button"
+                  className="btn-ghost icon-btn btn-sm"
+                  title="Заменить аудио на студийную версию"
+                  aria-label={`Заменить аудио: ${song.title}`}
+                  onClick={() =>
+                    openReplaceModal({
+                      id: song.id,
+                      title: song.title,
+                      artist: song.artist,
+                      album: song.album,
+                      duration: song.duration,
+                      coverArt: song.coverArt,
+                    })
+                  }
+                >
+                  <Icon name="refresh" size={14} />
+                </button>
+              )}
             </div>
 
             {onRemoveTrack ? (

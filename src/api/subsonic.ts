@@ -452,15 +452,23 @@ export class SubsonicClient {
     });
   }
 
+  async startScan(): Promise<void> {
+    await this.request('startScan');
+  }
+
   getStreamUrl(
     songId: string,
     quality: StreamQuality = this.config.streamQuality,
     bitRate?: number,
+    cacheBust?: number,
   ): string {
     if (window.myousic?.isDesktop) {
       const params = new URLSearchParams({ quality });
       if (bitRate && Number.isFinite(bitRate)) {
         params.set('br', String(bitRate));
+      }
+      if (cacheBust) {
+        params.set('v', String(cacheBust));
       }
       return `myousic-cache://stream/${encodeURIComponent(songId)}?${params.toString()}`;
     }
@@ -474,6 +482,9 @@ export class SubsonicClient {
     }
     if (this.config.accessSecret) {
       params.set('k', this.config.accessSecret);
+    }
+    if (cacheBust) {
+      params.set('cb', String(cacheBust));
     }
     return `${this.config.serverUrl}/rest/stream.view?${params.toString()}`;
   }

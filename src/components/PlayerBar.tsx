@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlayer } from '../context/PlayerContext';
+import { useSidecar } from '../context/SidecarContext';
 import { formatDuration, getTrackQualityParts } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
 
 export const PlayerBar: React.FC = () => {
   const { config, navigate } = useApp();
+  const { sidecarAvailable } = useSidecar();
   const {
     queue,
     currentSong,
@@ -19,6 +21,7 @@ export const PlayerBar: React.FC = () => {
     shuffle,
     repeat,
     queueOpen,
+    lyricsOpen,
     audioError,
     togglePlay,
     next,
@@ -29,6 +32,7 @@ export const PlayerBar: React.FC = () => {
     toggleShuffle,
     cycleRepeat,
     toggleQueue,
+    toggleLyrics,
     setNowPlayingOpen,
   } = usePlayer();
 
@@ -285,6 +289,20 @@ export const PlayerBar: React.FC = () => {
                   <span className="quality-oled-seg tnum">{quality.sampleRate}</span>
                 )}
               </div>
+            )}
+
+            {sidecarAvailable !== false && (
+              <button
+                type="button"
+                className={`btn-ghost icon-btn btn-sm ${lyricsOpen ? 'player-toggle-active' : ''}`}
+                aria-label="Текст песни"
+                aria-pressed={lyricsOpen}
+                title="Текст песни (L)"
+                disabled={!currentSong}
+                onClick={toggleLyrics}
+              >
+                <Icon name="note" size={16} />
+              </button>
             )}
 
             <button

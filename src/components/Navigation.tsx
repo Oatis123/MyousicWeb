@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useApp, type Route } from '../context/AppContext';
+import { useSidecar } from '../context/SidecarContext';
 import { Icon, type OatisIconName } from './Icon';
 
 interface NavEntry {
@@ -15,10 +16,12 @@ const NAV_ITEMS: NavEntry[] = [
   { view: 'playlists', label: 'Плейлисты', icon: 'list', matchViews: ['playlists'] },
   { view: 'artists', label: 'Артисты', icon: 'user', matchViews: ['artists', 'artist'] },
   { view: 'search', label: 'Поиск', icon: 'search', matchViews: ['search'] },
+  { view: 'downloads', label: 'Загрузки', icon: 'download', matchViews: ['downloads'] },
 ];
 
 const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { config, serverInfo, route, pinnedPlaylists, recentPlaylists, navigate } = useApp();
+  const { sidecarAvailable, activeJobsCount } = useSidecar();
 
   const hostLabel = (() => {
     if (!config?.serverUrl) return null;
@@ -35,6 +38,7 @@ const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     else if (view === 'albums') navigate({ view: 'albums' });
     else if (view === 'playlists') navigate({ view: 'playlists' });
     else if (view === 'artists') navigate({ view: 'artists' });
+    else if (view === 'downloads') navigate({ view: 'downloads' });
     else if (view === 'settings') navigate({ view: 'settings' });
     onNavigate?.();
   };
@@ -50,22 +54,27 @@ const NavList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     <>
       <div className="app-sidebar-scroll">
         <nav className="app-nav-group" aria-label="Разделы библиотеки">
-          {NAV_ITEMS.map((item) => {
-            const active = item.matchViews.includes(route.view);
-            return (
-              <button
-                key={item.view}
-                type="button"
-                className={`nav-item ${active ? 'on' : ''}`}
-                aria-current={active ? 'page' : undefined}
-                disabled={!config}
-                onClick={() => handleNav(item.view)}
-              >
-                <Icon name={item.icon} size={18} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          {NAV_ITEMS.filter((item) => item.view !== 'downloads' || sidecarAvailable !== false).map(
+            (item) => {
+              const active = item.matchViews.includes(route.view);
+              return (
+                <button
+                  key={item.view}
+                  type="button"
+                  className={`nav-item ${active ? 'on' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  disabled={!config}
+                  onClick={() => handleNav(item.view)}
+                >
+                  <Icon name={item.icon} size={18} />
+                  <span>{item.label}</span>
+                  {item.view === 'downloads' && activeJobsCount > 0 && (
+                    <span className="badge tnum nav-item-badge">{activeJobsCount}</span>
+                  )}
+                </button>
+              );
+            },
+          )}
         </nav>
 
         {config && hasSidebarPlaylists && (

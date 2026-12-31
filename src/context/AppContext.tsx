@@ -31,6 +31,7 @@ export type Route =
   | { view: 'artists' }
   | { view: 'artist'; id: string }
   | { view: 'search'; query?: string }
+  | { view: 'downloads' }
   | { view: 'settings' };
 
 export interface ToastItem {
@@ -102,6 +103,8 @@ function parseHashRoute(hasConfig: boolean): Route {
       return param ? { view: 'artist', id: param } : { view: 'artists' };
     case 'search':
       return { view: 'search', query: param || undefined };
+    case 'downloads':
+      return { view: 'downloads' };
     case 'settings':
       return { view: 'settings' };
     default:
@@ -127,6 +130,8 @@ function routeToHash(route: Route): string {
       return `#/artist/${encodeURIComponent(route.id)}`;
     case 'search':
       return route.query ? `#/search/${encodeURIComponent(route.query)}` : '#/search';
+    case 'downloads':
+      return '#/downloads';
     case 'settings':
       return '#/settings';
   }

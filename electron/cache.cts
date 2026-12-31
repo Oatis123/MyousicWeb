@@ -338,6 +338,21 @@ export class MediaDiskCache {
     return this.getStats();
   }
 
+  invalidateTrack(songId: string): void {
+    const origin = this.credentials?.serverUrl || '';
+    if (!origin || !songId) return;
+    for (const quality of ['raw', 'opus128']) {
+      const key = `track:${origin}:${songId}:${quality}`;
+      const { dataPath, metaPath } = this.getEntryPaths('track', key);
+      try {
+        if (fs.existsSync(dataPath)) fs.unlinkSync(dataPath);
+      } catch {}
+      try {
+        if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+      } catch {}
+    }
+  }
+
   async handleCoverRequest(coverArtId: string, size: number): Promise<Response> {
     const origin = this.credentials?.serverUrl || '';
     if (!origin || !coverArtId) {

@@ -8,13 +8,15 @@ import {
 } from '../api/subsonic';
 import { Icon } from '../components/Icon';
 import { useApp } from '../context/AppContext';
+import { useSidecar } from '../context/SidecarContext';
 import { getDefaultConfig, type ThemeMode } from '../store/config';
 import type { DesktopCacheStats, DesktopUpdaterState } from '../types/electron';
-import { formatBytes } from '../utils/format';
+import { formatBytes, pluralizeRu } from '../utils/format';
 
 export const SettingsView: React.FC = () => {
   const {
     config,
+    client,
     theme,
     minimizeToTray,
     setTheme,
@@ -24,6 +26,7 @@ export const SettingsView: React.FC = () => {
     navigate,
     pushToast,
   } = useApp();
+  const { health, sidecarAvailable } = useSidecar();
 
   const initial = useMemo(() => config ?? getDefaultConfig(), [config]);
   const [serverUrl, setServerUrl] = useState(initial.serverUrl);
@@ -40,6 +43,7 @@ export const SettingsView: React.FC = () => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [cacheStats, setCacheStats] = useState<DesktopCacheStats | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
+  const [scanningLibrary, setScanningLibrary] = useState(false);
   const [updaterState, setUpdaterState] = useState<DesktopUpdaterState | null>(null);
 
   useEffect(() => {
@@ -90,6 +94,22 @@ export const SettingsView: React.FC = () => {
       pushToast({ message: 'Локальный кеш очищен', tone: 'ok' });
     } finally {
       setClearingCache(false);
+    }
+  };
+
+  const handleStartScan = async () => {
+    if (!client || scanningLibrary) return;
+    setScanningLibrary(true);
+    try {
+      await client.startScan();
+      pushToast({ message: 'Сканирование библиотеки запущено', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        message: err instanceof Error ? err.message : 'Не удалось запустить сканирование',
+        tone: 'danger',
+      });
+    } finally {
+      setScanningLibrary(false);
     }
   };
 
@@ -478,6 +498,29 @@ export const SettingsView: React.FC = () => {
                   onClick={() => setMinimizeToTray(!minimizeToTray)}
                 />
               </div>
+
+              {!isFirstSetup && sidecarAvailable === true && health && (
+                <div className="settings-switch-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 500 }}>
+                      <span className={`status-dot ${health.navidrome_db_ok && health.worker_running ? 'ok' : 'warn'}`} />
+                      <span>Сервис расширений v{health.version}</span>
+                    </div>
+                    <div className="meta tnum" style={{ fontSize: 12, marginTop: 2 }}>
+                      В базе {pluralizeRu(health.tracks_count, 'трек', 'трека', 'треков')}
+                      {health.queued_jobs > 0 ? `, в очереди: ${health.queued_jobs}` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    disabled={scanningLibrary}
+                    onClick={() => void handleStartScan()}
+                  >
+                    {scanningLibrary ? 'Запуск...' : 'Сканировать библиотеку'}
+                  </button>
+                </div>
+              )}
 
               {cacheStats && (
                 <div className="settings-switch-row">

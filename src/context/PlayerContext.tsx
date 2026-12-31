@@ -23,6 +23,7 @@ interface PlayerContextValue {
   shuffle: boolean;
   repeat: RepeatMode;
   queueOpen: boolean;
+  lyricsOpen: boolean;
   nowPlayingOpen: boolean;
   audioError: string | null;
   corsAudioBlocked: boolean;
@@ -30,8 +31,11 @@ interface PlayerContextValue {
   ensureAudioAnalyser: () => AnalyserNode | null;
   setQueueOpen: (open: boolean) => void;
   toggleQueue: () => void;
+  setLyricsOpen: (open: boolean) => void;
+  toggleLyrics: () => void;
   setNowPlayingOpen: (open: boolean) => void;
   toggleNowPlaying: () => void;
+  reloadTrackIfLoaded: (songId: string) => void;
   playTracks: (songs: Song[], startIndex?: number, startShuffled?: boolean) => void;
   playTrack: (song: Song) => void;
   addToQueue: (songs: Song | Song[]) => void;
@@ -83,8 +87,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [muted, setMuted] = useState(false);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
-  const [queueOpen, setQueueOpen] = useState(false);
+  const [queueOpen, setQueueOpenState] = useState(false);
+  const [lyricsOpen, setLyricsOpenState] = useState(false);
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
+  const [trackCacheBust, setTrackCacheBust] = useState<{ songId: string; nonce: number } | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [corsAudioBlocked, setCorsAudioBlocked] = useState(false);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
@@ -289,7 +295,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    const trackKey = `${currentItem.queueId}:${streamQuality}`;
+    const bustNonce =
+      trackCacheBust && trackCacheBust.songId === currentItem.song.id ? trackCacheBust.nonce : 0;
+    const trackKey = `${currentItem.queueId}:${streamQuality}:${bustNonce}`;
     if (currentTrackKeyRef.current === trackKey) return;
 
     const wasSameQueueItem = currentTrackKeyRef.current?.startsWith(`${currentItem.queueId}:`);
@@ -306,12 +314,21 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setAudioError(null);
     setIsBuffering(true);
-    audio.src = client.getStreamUrl(currentItem.song.id, streamQuality, currentItem.song.bitRate);
+    audio.src = client.getStreamUrl(
+      currentItem.song.id,
+      streamQuality,
+      currentItem.song.bitRate,
+      bustNonce || undefined,
+    );
     audio.load();
 
     if (resumeTime > 0) {
       const seekAfterLoad = () => {
-        audio.currentTime = resumeTime;
+        const safeResume =
+          Number.isFinite(audio.duration) && audio.duration > 0
+            ? Math.min(resumeTime, Math.max(0, audio.duration - 1))
+            : resumeTime;
+        audio.currentTime = safeResume;
         audio.removeEventListener('loadedmetadata', seekAfterLoad);
       };
       audio.addEventListener('loadedmetadata', seekAfterLoad);
@@ -324,7 +341,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsPlaying(false);
       });
     }
-  }, [currentItem, client, streamQuality]);
+  }, [currentItem, client, streamQuality, trackCacheBust]);
 
   // Preload the first ~10-15 seconds of the upcoming track in the queue into Electron disk cache.
   useEffect(() => {
@@ -574,12 +591,41 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, []);
 
+  const setQueueOpen = useCallback((open: boolean) => {
+    setQueueOpenState(open);
+    if (open) setLyricsOpenState(false);
+  }, []);
+
   const toggleQueue = useCallback(() => {
-    setQueueOpen((prevOpen) => !prevOpen);
+    setQueueOpenState((prevOpen) => {
+      const nextOpen = !prevOpen;
+      if (nextOpen) setLyricsOpenState(false);
+      return nextOpen;
+    });
+  }, []);
+
+  const setLyricsOpen = useCallback((open: boolean) => {
+    setLyricsOpenState(open);
+    if (open) setQueueOpenState(false);
+  }, []);
+
+  const toggleLyrics = useCallback(() => {
+    setLyricsOpenState((prevOpen) => {
+      const nextOpen = !prevOpen;
+      if (nextOpen) setQueueOpenState(false);
+      return nextOpen;
+    });
   }, []);
 
   const toggleNowPlaying = useCallback(() => {
     setNowPlayingOpen((prevOpen) => !prevOpen);
+  }, []);
+
+  const reloadTrackIfLoaded = useCallback((songId: string) => {
+    if (!songId) return;
+    if (stateRef.current.currentSong?.id === songId) {
+      setTrackCacheBust({ songId, nonce: Date.now() });
+    }
   }, []);
 
   // Browser Media Session API integration (hardware media keys, lock screen, OS overlay).
@@ -761,6 +807,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toggleMute();
       } else if (event.key === 'q' || event.key === 'Q') {
         toggleQueue();
+      } else if (event.key === 'l' || event.key === 'L') {
+        if (stateRef.current.currentSong) {
+          toggleLyrics();
+        }
       } else if (event.key === 'f' || event.key === 'F') {
         if (stateRef.current.currentSong) {
           toggleNowPlaying();
@@ -770,7 +820,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [next, prev, seek, toggleMute, toggleNowPlaying, togglePlay, toggleQueue]);
+  }, [next, prev, seek, toggleLyrics, toggleMute, toggleNowPlaying, togglePlay, toggleQueue]);
 
   const value = useMemo<PlayerContextValue>(
     () => ({
@@ -786,6 +836,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       shuffle,
       repeat,
       queueOpen,
+      lyricsOpen,
       nowPlayingOpen,
       audioError,
       corsAudioBlocked,
@@ -793,8 +844,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ensureAudioAnalyser,
       setQueueOpen,
       toggleQueue,
+      setLyricsOpen,
+      toggleLyrics,
       setNowPlayingOpen,
       toggleNowPlaying,
+      reloadTrackIfLoaded,
       playTracks,
       playTrack,
       addToQueue,
@@ -825,13 +879,18 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       shuffle,
       repeat,
       queueOpen,
+      lyricsOpen,
       nowPlayingOpen,
       audioError,
       corsAudioBlocked,
       analyser,
       ensureAudioAnalyser,
+      setQueueOpen,
       toggleQueue,
+      setLyricsOpen,
+      toggleLyrics,
       toggleNowPlaying,
+      reloadTrackIfLoaded,
       playTracks,
       playTrack,
       addToQueue,
