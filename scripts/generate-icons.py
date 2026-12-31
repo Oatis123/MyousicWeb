@@ -1,4 +1,4 @@
-"""Generate crisp oatis-style v4.2 desktop icons (icon.ico, icon.png, tray.png)."""
+"""Generate crisp oatis-style v4.2 pixel musical note desktop icons (icon.ico, icon.png, tray.png)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,40 +19,42 @@ CORAL = (247, 122, 94, 255)       # #F77A5E
 
 
 def render_app_icon(size: int) -> Image.Image:
-    """Render a crisp geometric Chassis & Display icon on a 32x32 pixel grid, nearest-scaled."""
+    """Render a crisp pixel-art beamed musical note inside a Carbon/OLED chassis on a 32x32 grid."""
     grid = 32
     base = Image.new("RGBA", (grid, grid), (0, 0, 0, 0))
     d = ImageDraw.Draw(base)
 
-    # Matte anodized aluminum chassis plate with sharp 2px chamfer corners
+    # Matte anodized aluminum chassis plate with sharp 1px chamfered corners
     d.rectangle((2, 1, 29, 30), fill=SURFACE)
     d.rectangle((1, 2, 30, 29), fill=SURFACE)
 
-    # 1px perimeter border
+    # 1px structural perimeter border
     d.line((2, 1, 29, 1), fill=LINE_STRONG)
     d.line((2, 30, 29, 30), fill=LINE)
     d.line((1, 2, 1, 29), fill=LINE)
     d.line((30, 2, 30, 29), fill=LINE)
 
-    # Recessed OLED screen well inside the chassis
+    # Recessed OLED screen well
     d.rectangle((5, 5, 26, 26), fill=OLED, outline=LINE)
 
-    # 5 crisp stepped pixel audio spectrum bars inside the OLED well
-    # (bar_x, height_cells, is_peak_coral)
-    bars = [
-        (7, 6, False),
-        (11, 11, False),
-        (15, 15, True),
-        (19, 10, False),
-        (23, 7, False),
-    ]
-    bottom = 23
-    for x, height, peak_coral in bars:
-        top = bottom - height + 1
-        for y in range(bottom, top - 1, -2):
-            is_top = y <= top + 1
-            color = CORAL if (peak_coral and is_top) else (GLACIER if is_top else INK)
-            d.rectangle((x, y - 1, x + 1, y), fill=color)
+    # Pixel-art beamed eighth note (♫) centered inside the 20x20 inner OLED cavity (6..25)
+    # Stepped diagonal top beam (glacier) with single coral peak accent at top-right
+    d.rectangle((12, 10, 15, 11), fill=GLACIER)
+    d.rectangle((16, 9, 18, 10), fill=GLACIER)
+    d.rectangle((19, 8, 22, 9), fill=GLACIER)
+    d.rectangle((21, 8, 22, 9), fill=CORAL)
+
+    # Left and right vertical stems (2px wide)
+    d.rectangle((12, 12, 13, 21), fill=INK)
+    d.rectangle((21, 10, 22, 19), fill=INK)
+
+    # Left notehead (crisp rounded 5x4 pixel oval at bottom-left: x=8..13, y=20..23)
+    d.rectangle((9, 20, 12, 23), fill=INK)
+    d.rectangle((8, 21, 13, 22), fill=INK)
+
+    # Right notehead (crisp rounded 5x4 pixel oval at bottom-right: x=17..22, y=18..21)
+    d.rectangle((18, 18, 21, 21), fill=INK)
+    d.rectangle((17, 19, 22, 20), fill=INK)
 
     if size == grid:
         return base
@@ -60,19 +62,27 @@ def render_app_icon(size: int) -> Image.Image:
 
 
 def render_tray_icon(size: int = 32) -> Image.Image:
-    """High-contrast 16x16 grid tray icon readable on both dark & light Windows taskbars."""
+    """High-contrast 16x16 pixel musical note tray icon readable on dark and light taskbars."""
     grid = 16
     base = Image.new("RGBA", (grid, grid), (0, 0, 0, 0))
     d = ImageDraw.Draw(base)
 
-    # Solid dark carbon square housing with hairline border
+    # Solid Carbon square housing with hairline border
     d.rectangle((1, 1, 14, 14), fill=BG_OUTER, outline=LINE_STRONG)
 
-    # Three bold crisp bars + single coral peak dot
-    d.rectangle((3, 8, 4, 12), fill=INK)
-    d.rectangle((7, 5, 8, 12), fill=GLACIER)
-    d.rectangle((7, 3, 8, 4), fill=CORAL)
-    d.rectangle((11, 7, 12, 12), fill=INK)
+    # Bold pixel beamed note (♫) inside 12x12 inner area (2..13)
+    # Top stepped beam
+    d.rectangle((6, 4, 8, 5), fill=GLACIER)
+    d.rectangle((9, 3, 10, 4), fill=GLACIER)
+    d.rectangle((11, 3, 11, 4), fill=CORAL)
+
+    # Two 1px stems
+    d.rectangle((6, 6, 6, 11), fill=INK)
+    d.rectangle((11, 5, 11, 10), fill=INK)
+
+    # Two 3x2 pixel noteheads
+    d.rectangle((4, 10, 6, 11), fill=INK)
+    d.rectangle((9, 9, 11, 10), fill=INK)
 
     if size == grid:
         return base
@@ -96,7 +106,7 @@ def main() -> None:
 
     tray = render_tray_icon(32)
     tray.save(BUILD_DIR / "tray.png", format="PNG")
-    print(f"Generated icons in {BUILD_DIR}")
+    print(f"Generated pixel note icons in {BUILD_DIR}")
 
 
 if __name__ == "__main__":
