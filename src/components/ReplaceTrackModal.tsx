@@ -24,7 +24,8 @@ function formatFlag(flag: string): string {
 
 export const ReplaceTrackModal: React.FC = () => {
   const { pushToast } = useApp();
-  const { sidecar, replaceModalTarget, closeReplaceModal, trackJob } = useSidecar();
+  const { sidecar, replaceModalTarget, closeReplaceModal, trackJob, notifyTrackApproved } =
+    useSidecar();
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [query, setQuery] = useState('');
@@ -96,6 +97,9 @@ export const ReplaceTrackModal: React.FC = () => {
         trim_non_music: trimNonMusic,
       });
       trackJob(job);
+      // Immediately auto-approve the suspect track so it clears from the list without waiting for download completion.
+      notifyTrackApproved(replaceModalTarget.id);
+      void sidecar.approveTrack(replaceModalTarget.id).catch(() => {});
       pushToast({
         message: `Замена трека добавлена в очередь: ${replaceModalTarget.title}`,
         tone: 'ok',

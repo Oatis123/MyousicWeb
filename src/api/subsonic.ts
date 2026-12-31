@@ -414,6 +414,32 @@ export class SubsonicClient {
     };
   }
 
+  async getRandomSongs(size = 40, signal?: AbortSignal): Promise<Song[]> {
+    const res = await this.request<{ randomSongs?: { song?: Song[] } }>(
+      'getRandomSongs',
+      { size },
+      signal,
+    );
+    return res.randomSongs?.song ?? [];
+  }
+
+  async getAllSongsPage(offset = 0, count = 40, signal?: AbortSignal): Promise<Song[]> {
+    const res = await this.request<{
+      searchResult3?: { song?: Song[] };
+    }>(
+      'search3',
+      {
+        query: '""',
+        songCount: count,
+        songOffset: offset,
+        albumCount: 0,
+        artistCount: 0,
+      },
+      signal,
+    );
+    return res.searchResult3?.song ?? [];
+  }
+
   async search3(
     query: string,
     counts: { songCount?: number; albumCount?: number; artistCount?: number } = {},

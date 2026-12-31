@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Album, AlbumListType } from '../api/subsonic';
 import { AlbumGrid } from '../components/AlbumGrid';
 import { Icon } from '../components/Icon';
@@ -38,9 +38,15 @@ export const AlbumsView: React.FC = () => {
   const [hasMore, setHasMore] = useState(initialCache?.hasMore ?? true);
   const [error, setError] = useState<string | null>(null);
 
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const inflightRef = useRef(false);
+  const seenIdsRef = useRef<Set<string>>(new Set(initialCache?.albums.map((a) => a.id) ?? []));
+
   const loadAlbums = useCallback(
     async (type: AlbumListType, offset: number, append: boolean, signal?: AbortSignal) => {
       if (!client) return;
+      if (append && inflightRef.current) return;
+      inflightRef.current = true;
       if (append) setLoadingMore(true);
       else {
         setLoading(true);
@@ -50,9 +56,21 @@ export const AlbumsView: React.FC = () => {
       try {
         const list = await client.getAlbumList2(type, PAGE_SIZE, offset, signal);
         if (signal?.aborted) return;
-        const nextHasMore = type !== 'random' && list.length === PAGE_SIZE;
+
+        let nextHasMore = list.length === PAGE_SIZE;
+        let uniqueNew = list;
+        if (append) {
+          uniqueNew = list.filter((a) => !seenIdsRef.current.has(a.id));
+          for (const a of uniqueNew) seenIdsRef.current.add(a.id);
+          if (uniqueNew.length === 0) {
+            nextHasMore = false;
+          }
+        } else {
+          seenIdsRef.current = new Set(list.map((a) => a.id));
+        }
+
         setAlbums((prev) => {
-          const nextAlbums = append ? [...prev, ...list] : list;
+          const nextAlbums = append ? [...prev, ...uniqueNew] : list;
           albumsViewCache = {
             serverUrl: client.baseUrl,
             sortType: type,
@@ -66,6 +84,7 @@ export const AlbumsView: React.FC = () => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Не удалось загрузить альбомы');
       } finally {
+        inflightRef.current = false;
         if (!signal?.aborted) {
           setLoading(false);
           setLoadingMore(false);
@@ -83,6 +102,7 @@ export const AlbumsView: React.FC = () => {
       albumsViewCache.sortType === sortType &&
       albumsViewCache.albums.length > 0
     ) {
+      seenIdsRef.current = new Set(albumsViewCache.albums.map((a) => a.id));
       setAlbums(albumsViewCache.albums);
       setHasMore(albumsViewCache.hasMore);
       setLoading(false);
@@ -92,6 +112,28 @@ export const AlbumsView: React.FC = () => {
     void loadAlbums(sortType, 0, false, controller.signal);
     return () => controller.abort();
   }, [client, sortType, loadAlbums]);
+
+  // Automatic infinite scroll when approaching the bottom of .app-main.
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || loading || !hasMore || !client) return;
+
+    const root = sentinel.closest('.app-main');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadAlbums(sortType, albums.length, true);
+        }
+      },
+      {
+        root,
+        rootMargin: '420px 0px',
+      },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [albums.length, client, hasMore, loadAlbums, loading, sortType]);
 
   return (
     <div className="enter">
@@ -153,16 +195,13 @@ export const AlbumsView: React.FC = () => {
       ) : (
         <>
           <AlbumGrid albums={albums} highlightFirst />
-          {hasMore && (
-            <div style={{ marginTop: 20 }}>
-              <button
-                type="button"
-                className="btn-outline"
-                disabled={loadingMore}
-                onClick={() => void loadAlbums(sortType, albums.length, true)}
-              >
-                {loadingMore ? 'Загрузка...' : 'Показать ещё'}
-              </button>
+          <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true" />
+          {loadingMore && (
+            <div className="feed-loading-row">
+              <span className="spinner" aria-hidden="true" />
+              <span className="meta" style={{ fontSize: 13 }}>
+                Загрузка альбомов...
+              </span>
             </div>
           )}
         </>

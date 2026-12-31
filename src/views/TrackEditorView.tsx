@@ -18,8 +18,10 @@ export const TrackEditorView: React.FC = () => {
   const {
     sidecar,
     sidecarAvailable,
+    approvedEvent,
     refreshHealth,
     trackJob,
+    notifyTrackApproved,
     openReplaceModal,
     openLyricsPicker,
   } = useSidecar();
@@ -66,6 +68,21 @@ export const TrackEditorView: React.FC = () => {
       void loadSuspects(includeApproved);
     }
   }, [includeApproved, loadSuspects, sidecarAvailable, suspectsLoaded, tab]);
+
+  // Immediately hide or mark suspect rows when a replacement auto-approves them (including from ReplaceTrackModal).
+  useEffect(() => {
+    if (!approvedEvent) return;
+    const { songId } = approvedEvent;
+    setSuspects((prev) => {
+      if (!prev.some((item) => item.song_id === songId)) return prev;
+      if (includeApproved) {
+        return prev.map((item) =>
+          item.song_id === songId ? { ...item, approved: true } : item,
+        );
+      }
+      return prev.filter((item) => item.song_id !== songId);
+    });
+  }, [approvedEvent, includeApproved]);
 
   // Debounced search across Navidrome tracks for editing any track.
   useEffect(() => {
@@ -203,6 +220,8 @@ export const TrackEditorView: React.FC = () => {
         trim_non_music: true,
       });
       trackJob(job);
+      notifyTrackApproved(track.song_id);
+      void sidecar.approveTrack(track.song_id).catch(() => {});
       pushToast({ message: `Автозамена в очереди: ${track.title}`, tone: 'ok' });
     } catch (err) {
       pushToast({

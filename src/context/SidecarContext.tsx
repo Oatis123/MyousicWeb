@@ -34,12 +34,14 @@ interface SidecarContextValue {
   jobsLoading: boolean;
   activeJobsCount: number;
   lyricsVersion: number;
+  approvedEvent: { songId: string; seq: number } | null;
   replaceModalTarget: TrackRef | null;
   lyricsPickerTarget: TrackRef | null;
   refreshHealth: () => Promise<SidecarHealth | null>;
   refreshJobs: () => Promise<JobResponse[]>;
   trackJob: (job: JobResponse) => void;
   deleteJob: (jobId: string) => Promise<void>;
+  notifyTrackApproved: (songId: string) => void;
   getCachedLyrics: (songId: string) => LyricsResponse | undefined;
   setCachedLyrics: (songId: string, lyrics: LyricsResponse) => void;
   invalidateLyrics: (songId?: string) => void;
@@ -79,6 +81,7 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [jobs, setJobs] = useState<JobResponse[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [lyricsVersion, setLyricsVersion] = useState(0);
+  const [approvedEvent, setApprovedEvent] = useState<{ songId: string; seq: number } | null>(null);
   const [replaceModalTarget, setReplaceModalTarget] = useState<TrackRef | null>(null);
   const [lyricsPickerTarget, setLyricsPickerTarget] = useState<TrackRef | null>(null);
 
@@ -315,6 +318,11 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [refreshJobs, sidecar],
   );
 
+  const notifyTrackApproved = useCallback((songId: string) => {
+    if (!songId) return;
+    setApprovedEvent((prev) => ({ songId, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+
   const openReplaceModal = useCallback((target: TrackRef) => {
     setReplaceModalTarget(target);
   }, []);
@@ -341,12 +349,14 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
       jobsLoading,
       activeJobsCount,
       lyricsVersion,
+      approvedEvent,
       replaceModalTarget,
       lyricsPickerTarget,
       refreshHealth,
       refreshJobs,
       trackJob,
       deleteJob,
+      notifyTrackApproved,
       getCachedLyrics,
       setCachedLyrics,
       invalidateLyrics,
@@ -364,12 +374,14 @@ export const SidecarProvider: React.FC<{ children: React.ReactNode }> = ({ child
       jobsLoading,
       activeJobsCount,
       lyricsVersion,
+      approvedEvent,
       replaceModalTarget,
       lyricsPickerTarget,
       refreshHealth,
       refreshJobs,
       trackJob,
       deleteJob,
+      notifyTrackApproved,
       getCachedLyrics,
       setCachedLyrics,
       invalidateLyrics,
