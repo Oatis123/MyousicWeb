@@ -805,6 +805,7 @@ dialog.pl-modal::backdrop {
   border-top: 1px solid var(--line-strong);
   padding: 10px 16px;
   z-index: 30;
+  user-select: none;
 }
 
 .player-grid {
@@ -825,6 +826,7 @@ dialog.pl-modal::backdrop {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .player-cover-btn {
@@ -1329,6 +1331,9 @@ dialog.np-stage[open] {
   gap: 16px;
   min-width: 0;
   min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  user-select: none;
 }
 
 .np-body {
@@ -1351,7 +1356,9 @@ dialog.np-stage[open] {
   gap: 12px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
+  min-width: 0;
   -webkit-app-region: drag;
+  user-select: none;
 }
 
 .np-topbar button {
@@ -1362,13 +1369,19 @@ dialog.np-stage[open] {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .np-album-crumb {
   font-size: 13px;
   padding-left: 12px;
   border-left: 1px solid var(--line);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .np-topbar-actions {
@@ -1376,6 +1389,7 @@ dialog.np-stage[open] {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .np-visual-zone {
@@ -1446,6 +1460,7 @@ dialog.np-stage[open] {
   gap: 14px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .np-mini-cover {
@@ -1469,6 +1484,8 @@ dialog.np-stage[open] {
   gap: 14px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+  min-width: 0;
+  width: 100%;
 }
 
 .np-meta-bar {
@@ -1476,10 +1493,14 @@ dialog.np-stage[open] {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
+  width: 100%;
 }
 
 .np-meta-titles {
   min-width: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .np-title {
@@ -1495,6 +1516,15 @@ dialog.np-stage[open] {
   margin-top: 4px;
   font-size: 14px;
   color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.np-sub > span,
+.np-sub > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .np-meta-right {
@@ -1509,13 +1539,17 @@ dialog.np-stage[open] {
   grid-template-columns: 46px minmax(0, 1fr) 46px;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .np-controls-row {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .np-transport {
@@ -1531,7 +1565,7 @@ dialog.np-stage[open] {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 178px;
+  width: min(178px, 100%);
 }
 
 .mobile-only {
@@ -1555,6 +1589,7 @@ dialog.np-stage[open] {
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
+  user-select: none;
 }
 
 .mini-topbar {
