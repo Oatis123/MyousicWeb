@@ -14,6 +14,7 @@ import { WindowControls } from './components/WindowControls';
 import { AppProvider, useApp } from './context/AppContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { SidecarProvider } from './context/SidecarContext';
+import { WaveProvider } from './context/WaveContext';
 import { loadSidebarCollapsed, saveSidebarCollapsed } from './store/config';
 import { AlbumDetailView } from './views/AlbumDetailView';
 import { AlbumsView } from './views/AlbumsView';
@@ -325,7 +326,9 @@ export const App: React.FC = () => (
   <AppProvider>
     <PlayerProvider>
       <SidecarProvider>
-        <WorkspaceShell />
+        <WaveProvider>
+          <WorkspaceShell />
+        </WaveProvider>
       </SidecarProvider>
     </PlayerProvider>
   </AppProvider>

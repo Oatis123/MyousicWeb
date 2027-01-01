@@ -14,6 +14,7 @@ interface PlayerContextValue {
   queue: QueueItem[];
   currentIndex: number;
   currentSong: Song | null;
+  waveQueueActive: boolean;
   isPlaying: boolean;
   isBuffering: boolean;
   volume: number;
@@ -36,6 +37,9 @@ interface PlayerContextValue {
   reloadTrackIfLoaded: (songId: string) => void;
   playTracks: (songs: Song[], startIndex?: number, startShuffled?: boolean) => void;
   playTrack: (song: Song) => void;
+  startWaveQueue: (songs: Song[]) => void;
+  appendToWaveQueue: (songs: Song[]) => void;
+  stopWaveQueue: () => void;
   addToQueue: (songs: Song | Song[]) => void;
   playNextInQueue: (song: Song) => void;
   removeFromQueue: (queueId: string) => void;
@@ -92,6 +96,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [originalQueue, setOriginalQueue] = useState<QueueItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
+  const [waveQueueActive, setWaveQueueActive] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -409,6 +414,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (songs.length === 0) return;
     const items = songs.map(makeQueueItem);
     const safeIndex = Math.max(0, Math.min(startIndex, items.length - 1));
+    setWaveQueueActive(false);
     setOriginalQueue(items);
     if (startShuffled) {
       const shuffled = shuffleWithAnchor(items, safeIndex);
@@ -428,6 +434,27 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [playTracks],
   );
+
+  const startWaveQueue = useCallback((songs: Song[]) => {
+    if (songs.length === 0) return;
+    const items = songs.map(makeQueueItem);
+    setWaveQueueActive(true);
+    setShuffle(false);
+    setOriginalQueue(items);
+    setQueue(items);
+    setCurrentIndex(0);
+  }, []);
+
+  const appendToWaveQueue = useCallback((songs: Song[]) => {
+    if (songs.length === 0) return;
+    const items = songs.map(makeQueueItem);
+    setQueue((prev) => [...prev, ...items]);
+    setOriginalQueue((prev) => [...prev, ...items]);
+  }, []);
+
+  const stopWaveQueue = useCallback(() => {
+    setWaveQueueActive(false);
+  }, []);
 
   const addToQueue = useCallback(
     (input: Song | Song[]) => {
@@ -476,6 +503,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const idx = prev.findIndex((item) => item.queueId === queueId);
       if (idx === -1) return prev;
       const nextQueue = prev.filter((item) => item.queueId !== queueId);
+      if (nextQueue.length === 0) {
+        setWaveQueueActive(false);
+      }
       setCurrentIndex((curr) => {
         if (nextQueue.length === 0) return -1;
         if (idx < curr) return curr - 1;
@@ -494,6 +524,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         prev.slice(0, Math.max(0, curr)).filter((item) => item.song.id === songId).length;
       const nextQueue = prev.filter((item) => item.song.id !== songId);
       if (nextQueue.length === prev.length) return prev;
+      if (nextQueue.length === 0) {
+        setWaveQueueActive(false);
+      }
       setCurrentIndex((curr) => {
         if (nextQueue.length === 0) return -1;
         const shifted = curr - removedBefore(curr);
@@ -540,6 +573,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const clearQueue = useCallback(() => {
+    setWaveQueueActive(false);
     setQueue([]);
     setOriginalQueue([]);
     setCurrentIndex(-1);
@@ -699,6 +733,33 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setTrackCacheBust({ songId, nonce: Date.now() });
     }
   }, []);
+
+  // Hydrate full OpenSubsonic tags (codec, bitrate, artistId, albumId) for lightweight tracks (e.g., Wave).
+  const hydratedSongIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!client || !currentSong) return;
+    if (currentSong.suffix || currentSong.bitRate) return;
+    if (hydratedSongIdRef.current === currentSong.id) return;
+
+    hydratedSongIdRef.current = currentSong.id;
+    const controller = new AbortController();
+    const targetId = currentSong.id;
+
+    void client
+      .getSong(targetId, controller.signal)
+      .then((full) => {
+        if (controller.signal.aborted) return;
+        updateSongMetadataInQueue(targetId, {
+          ...full,
+          coverArt: full.coverArt || currentSong.coverArt || targetId,
+        });
+      })
+      .catch(() => {
+        // Non-fatal: audio streams fine without extended metadata.
+      });
+
+    return () => controller.abort();
+  }, [client, currentSong, updateSongMetadataInQueue]);
 
   // Browser Media Session API integration (hardware media keys, lock screen, OS overlay).
   useEffect(() => {
@@ -895,6 +956,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       queue,
       currentIndex,
       currentSong,
+      waveQueueActive,
       isPlaying,
       isBuffering,
       volume,
@@ -917,6 +979,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       reloadTrackIfLoaded,
       playTracks,
       playTrack,
+      startWaveQueue,
+      appendToWaveQueue,
+      stopWaveQueue,
       addToQueue,
       playNextInQueue,
       removeFromQueue,
@@ -938,6 +1003,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       queue,
       currentIndex,
       currentSong,
+      waveQueueActive,
       isPlaying,
       isBuffering,
       volume,
@@ -959,6 +1025,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       reloadTrackIfLoaded,
       playTracks,
       playTrack,
+      startWaveQueue,
+      appendToWaveQueue,
+      stopWaveQueue,
       addToQueue,
       playNextInQueue,
       removeFromQueue,

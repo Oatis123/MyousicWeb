@@ -1,3 +1,4 @@
+import type { WaveMode } from '../api/sidecar';
 import { normalizeServerUrl, type StreamQuality, type SubsonicConfig } from '../api/subsonic';
 
 export type ThemeMode = 'auto' | 'carbon' | 'field';
@@ -9,6 +10,8 @@ const TRAY_STORAGE_KEY = 'myousic_minimize_to_tray_v1';
 const PINNED_PLAYLISTS_KEY = 'myousic_pinned_playlists_v1';
 const RECENT_PLAYLISTS_KEY = 'myousic_recent_playlists_v1';
 const SIDEBAR_COLLAPSED_KEY = 'myousic_sidebar_collapsed_v1';
+const WAVE_MODE_KEY = 'myousic_wave_mode_v1';
+const WAVE_RECENT_HOURS_KEY = 'myousic_wave_recent_hours_v1';
 
 export const DEFAULT_SERVER_URL = '';
 
@@ -186,6 +189,56 @@ export function loadSidebarCollapsed(): boolean {
 export function saveSidebarCollapsed(collapsed: boolean): void {
   try {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+const VALID_WAVE_MODES = new Set<WaveMode>([
+  'balanced',
+  'pure_random',
+  'favorites',
+  'unheard',
+  'forgotten',
+]);
+
+export function loadWaveMode(): WaveMode {
+  try {
+    const raw = localStorage.getItem(WAVE_MODE_KEY) as WaveMode | null;
+    if (raw && VALID_WAVE_MODES.has(raw)) return raw;
+  } catch {
+    // Ignore storage access errors.
+  }
+  return 'balanced';
+}
+
+export function saveWaveMode(mode: WaveMode): void {
+  try {
+    localStorage.setItem(WAVE_MODE_KEY, mode);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+export function loadWaveRecentHours(): number {
+  try {
+    const raw = localStorage.getItem(WAVE_RECENT_HOURS_KEY);
+    if (raw != null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 720) {
+        return Math.round(parsed);
+      }
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return 6;
+}
+
+export function saveWaveRecentHours(hours: number): void {
+  try {
+    const clamped = Math.max(0, Math.min(720, Math.round(hours)));
+    localStorage.setItem(WAVE_RECENT_HOURS_KEY, String(clamped));
   } catch {
     // Ignore storage access errors.
   }

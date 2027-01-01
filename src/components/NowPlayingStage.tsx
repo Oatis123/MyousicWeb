@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useSidecar } from '../context/SidecarContext';
+import { WAVE_MODE_LABELS, useWave } from '../context/WaveContext';
 import { getTrackQualityParts } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
@@ -18,6 +19,7 @@ interface NowPlayingStageProps {
 export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = false }) => {
   const { config, navigate, openAddToPlaylist } = useApp();
   const { sidecarAvailable } = useSidecar();
+  const { waveActive, mode } = useWave();
   const {
     currentSong,
     isPlaying,
@@ -99,6 +101,12 @@ export const NowPlayingStage: React.FC<NowPlayingStageProps> = ({ suppressed = f
               <span className="app-brand-wordmark" style={{ fontSize: 16 }}>
                 myousic
               </span>
+              {waveActive && (
+                <span className="np-wave-badge" title={`Моя волна: ${WAVE_MODE_LABELS[mode]}`}>
+                  <span className="status-dot glacier" />
+                  <span>Моя волна</span>
+                </span>
+              )}
               {currentSong.album && (
                 <button
                   type="button"

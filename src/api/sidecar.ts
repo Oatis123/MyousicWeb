@@ -1,8 +1,9 @@
-import { normalizeServerUrl, type SubsonicConfig } from './subsonic';
+import { normalizeServerUrl, type Song, type SubsonicConfig } from './subsonic';
 
 export type JobKind = 'download' | 'replace' | 'lyrics_sync';
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type DownloadSource = 'auto' | 'soulseek' | 'ytmusic';
+export type WaveMode = 'balanced' | 'pure_random' | 'favorites' | 'unheard' | 'forgotten';
 
 export interface SidecarHealth {
   status: string;
@@ -261,6 +262,45 @@ export interface WrappedStatsResponse {
   weekday_distribution: WrappedWeekdayBucket[];
   forgotten_favorites: WrappedForgottenItem[];
   recent_plays: WrappedRecentItem[];
+}
+
+export interface WaveTrack {
+  song_id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  duration: number | null;
+  play_count: number;
+  last_played_at: string | null;
+}
+
+export interface WaveNextPayload {
+  count?: number;
+  mode?: WaveMode;
+  exclude_ids?: string[];
+  exclude_recent_hours?: number;
+}
+
+export interface WaveNextResponse {
+  mode: WaveMode;
+  count: number;
+  library_total: number;
+  tracks: WaveTrack[];
+}
+
+export function waveTrackToSong(track: WaveTrack): Song {
+  return {
+    id: track.song_id,
+    title: track.title,
+    artist: track.artist || undefined,
+    album: track.album ?? undefined,
+    duration:
+      track.duration != null && Number.isFinite(track.duration)
+        ? Math.round(track.duration)
+        : undefined,
+    coverArt: track.song_id,
+    playCount: track.play_count,
+  };
 }
 
 export class SidecarApiError extends Error {
@@ -578,6 +618,22 @@ export class SidecarClient {
         tz_offset_hours: params.tzOffsetHours,
         top_limit: params.topLimit ?? 10,
         forgotten_days: params.forgottenDays ?? 30,
+      },
+      signal,
+    });
+  }
+
+  async getWaveNext(
+    payload?: WaveNextPayload,
+    signal?: AbortSignal,
+  ): Promise<WaveNextResponse> {
+    return this.request<WaveNextResponse>('/wave/next', {
+      method: 'POST',
+      body: {
+        count: payload?.count ?? 10,
+        mode: payload?.mode ?? 'balanced',
+        exclude_ids: payload?.exclude_ids ?? [],
+        exclude_recent_hours: payload?.exclude_recent_hours ?? 6,
       },
       signal,
     });

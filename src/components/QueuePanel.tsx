@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlayer } from '../context/PlayerContext';
+import { WAVE_MODE_LABELS, useWave } from '../context/WaveContext';
 import { formatDuration, getTrackQualityParts } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { Icon } from './Icon';
@@ -18,6 +19,7 @@ export const QueueContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     reorderQueue,
     clearQueue,
   } = usePlayer();
+  const { waveActive, mode, starting, refilling, refreshWave, stopWave } = useWave();
 
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -54,6 +56,42 @@ export const QueueContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           </button>
         </div>
       </div>
+
+      {/* Active Wave indicator inside queue */}
+      {waveActive && (
+        <div className="queue-wave-bar">
+          <div className="queue-wave-info">
+            <span className="status-dot glacier" />
+            <span className="queue-wave-title">Моя волна</span>
+            <span className="meta" style={{ fontSize: 12 }}>
+              {WAVE_MODE_LABELS[mode]}
+            </span>
+          </div>
+          <div className="queue-wave-actions">
+            <button
+              type="button"
+              className="btn-ghost icon-btn btn-sm"
+              style={{ width: 26, height: 26 }}
+              aria-label="Обновить подборку волны"
+              title="Обновить подборку"
+              disabled={starting}
+              onClick={() => void refreshWave()}
+            >
+              <Icon name="refresh" size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost icon-btn btn-sm"
+              style={{ width: 26, height: 26 }}
+              aria-label="Отключить автодобор волны"
+              title="Отключить автодобор"
+              onClick={stopWave}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Audio quality readout inside queue drawer on narrow screens */}
       {quality && (
@@ -245,6 +283,15 @@ export const QueueContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               </div>
             );
           })
+        )}
+
+        {waveActive && refilling && (
+          <div className="queue-wave-loading">
+            <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" />
+            <span className="meta" style={{ fontSize: 12 }}>
+              Подбор треков...
+            </span>
+          </div>
         )}
       </div>
     </>

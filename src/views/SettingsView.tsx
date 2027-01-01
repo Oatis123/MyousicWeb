@@ -9,6 +9,7 @@ import {
 import { Icon } from '../components/Icon';
 import { useApp } from '../context/AppContext';
 import { useSidecar } from '../context/SidecarContext';
+import { WAVE_MODES, WAVE_RECENT_PRESETS, useWave } from '../context/WaveContext';
 import { getDefaultConfig, syncDesktopServerConfig, type ThemeMode } from '../store/config';
 import type { DesktopCacheStats, DesktopUpdaterState } from '../types/electron';
 import { formatBytes, pluralizeRu } from '../utils/format';
@@ -27,6 +28,17 @@ export const SettingsView: React.FC = () => {
     pushToast,
   } = useApp();
   const { health, sidecarAvailable, sidecarError, refreshHealth } = useSidecar();
+  const {
+    mode: waveMode,
+    excludeRecentHours: waveRecentHours,
+    starting: waveStarting,
+    selectMode: selectWaveMode,
+    setExcludeRecentHours: setWaveRecentHours,
+  } = useWave();
+  const activeWaveModeMeta = useMemo(
+    () => WAVE_MODES.find((item) => item.id === waveMode) ?? WAVE_MODES[0],
+    [waveMode],
+  );
 
   const initial = useMemo(() => config ?? getDefaultConfig(), [config]);
   const [serverUrl, setServerUrl] = useState(initial.serverUrl);
@@ -428,6 +440,59 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {!isFirstSetup && sidecarAvailable !== false && (
+          <section className="settings-section">
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <h2 className="h3">Моя волна</h2>
+                <p className="meta" style={{ fontSize: 13 }}>
+                  Режим подбора треков и интервал защиты от повторов
+                </p>
+              </div>
+              <div className="settings-row-control">
+                <div className="field-group settings-wave-field">
+                  <div className="caption">Режим подбора</div>
+                  <div className="toggle settings-wave-toggle" role="group" aria-label="Режим волны">
+                    {WAVE_MODES.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={waveMode === item.id}
+                        disabled={waveStarting}
+                        onClick={() => selectWaveMode(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="meta" style={{ fontSize: 12 }}>
+                    {activeWaveModeMeta.hint}
+                  </div>
+                </div>
+
+                <div className="field-group settings-wave-field">
+                  <label className="caption" htmlFor="cfg-wave-recent-hours">
+                    Не повторять треки за
+                  </label>
+                  <select
+                    id="cfg-wave-recent-hours"
+                    className="field"
+                    style={{ maxWidth: 240 }}
+                    value={waveRecentHours}
+                    onChange={(e) => setWaveRecentHours(Number(e.target.value))}
+                  >
+                    {WAVE_RECENT_PRESETS.map((preset) => (
+                      <option key={preset.hours} value={preset.hours}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="settings-section">
           <div className={isFirstSetup ? '' : 'settings-row'}>

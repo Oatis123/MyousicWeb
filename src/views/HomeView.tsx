@@ -4,7 +4,9 @@ import { AlbumGrid } from '../components/AlbumGrid';
 import { Icon } from '../components/Icon';
 import { TrackGrid } from '../components/TrackGrid';
 import { ViviState } from '../components/ViviState';
+import { WaveLauncher } from '../components/WaveLauncher';
 import { useApp } from '../context/AppContext';
+import { useSidecar } from '../context/SidecarContext';
 
 const FEED_BATCH_SIZE = 40;
 const DRAIN_BATCH_SIZE = 60;
@@ -23,6 +25,7 @@ let homeCache: HomeCache | null = null;
 
 export const HomeView: React.FC = () => {
   const { client, navigate } = useApp();
+  const { sidecarAvailable } = useSidecar();
   const initial =
     client && homeCache && homeCache.serverUrl === client.baseUrl ? homeCache : null;
 
@@ -296,9 +299,15 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="enter">
+      <WaveLauncher />
+
       <section className="section-block">
         <div className="section-header">
-          <h1 className="page-title">Недавно добавленные</h1>
+          {sidecarAvailable === false ? (
+            <h1 className="page-title">Недавно добавленные</h1>
+          ) : (
+            <h2 className="h2">Недавно добавленные</h2>
+          )}
           <button
             type="button"
             className="btn-outline btn-sm"
